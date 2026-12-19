@@ -71,3 +71,49 @@ def bow_vectoriser_corpus(corpus, vocabulaire):
             valeurs.append(compte)
     return csr_matrix((valeurs, (lignes, colonnes)),
                       shape=(len(corpus), len(vocabulaire)), dtype=np.int32)
+
+
+def construire_tfidf(corpus_train):
+    """Construit le vocabulaire et le vecteur IDF lissé sur le corpus d'entraînement uniquement.
+
+    Formule IDF lissée (équivalente à sklearn TfidfVectorizer(smooth_idf=True)) :
+        idf(t) = log((1 + N) / (1 + df(t))) + 1
+    """
+    n_docs = len(corpus_train)
+    df = {}
+    for doc in corpus_train:
+        for mot in set(doc.split()):
+            df[mot] = df.get(mot, 0) + 1
+
+    vocabulaire = {mot: i for i, mot in enumerate(sorted(df))}
+    idf = np.empty(len(vocabulaire), dtype=np.float64)
+    for mot, idx in vocabulaire.items():
+        idf[idx] = np.log((1.0 + n_docs) / (1.0 + df[mot])) + 1.0
+    return vocabulaire, idf
+
+
+def tfidf_vectoriser_corpus(corpus, vocabulaire, idf):
+    """Vectorise un corpus en matrice creuse TF-IDF normalisée L2.
+
+    TF = nombre d'occurrences du mot dans le document
+    TF-IDF(d, t) = TF(d, t) * idf(t)
+    Normalisation L2 ligne par ligne (comme sklearn TfidfVectorizer(norm='l2')).
+    """
+    lignes, colonnes, valeurs = [], [], []
+    for i, doc in enumerate(corpus):
+        compteurs = {}
+        for m in doc.split():
+            j = vocabulaire.get(m)
+            if j is not None:
+                compteurs[j] = compteurs.get(j, 0) + 1
+        if not compteurs:
+            continue
+        poids = {j: c * idf[j] for j, c in compteurs.items()}
+        norme = float(np.sqrt(sum(v * v for v in poids.values())))
+        if norme > 0.0:
+            for j, v in poids.items():
+                lignes.append(i)
+                colonnes.append(j)
+                valeurs.append(v / norme)
+    return csr_matrix((valeurs, (lignes, colonnes)),
+                      shape=(len(corpus), len(vocabulaire)), dtype=np.float64)

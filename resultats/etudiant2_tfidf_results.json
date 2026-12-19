@@ -1,0 +1,220 @@
+{
+  "student": "etudiant2",
+  "author": "Koudri Abderraouf",
+  "representation": "TF-IDF",
+  "corpus": "corpus/etudiant1/corpus.json",
+  "n_books": 80,
+  "n_train": 64,
+  "n_test": 16,
+  "label_names": [
+    "politics",
+    "science.fiction"
+  ],
+  "feature_dim": 135474,
+  "max_diff_vs_sklearn": 1.482147737874584e-14,
+  "oov_stats_test": {
+    "vocab_size": 135474,
+    "token_oov_rate": 0.0775,
+    "coverage_rate": 0.9225,
+    "total_tokens": 363867,
+    "oov_tokens": 28196
+  },
+  "mean_cv_oov_pct": 8.5,
+  "best_model_cv": "SVM",
+  "top_terms_per_theme": {
+    "politics": [
+      {
+        "term": "الاسلام",
+        "mean_tfidf": 0.0879
+      },
+      {
+        "term": "مصر",
+        "mean_tfidf": 0.0873
+      },
+      {
+        "term": "الله",
+        "mean_tfidf": 0.0803
+      },
+      {
+        "term": "العالم",
+        "mean_tfidf": 0.0669
+      },
+      {
+        "term": "العربيه",
+        "mean_tfidf": 0.0589
+      },
+      {
+        "term": "الدين",
+        "mean_tfidf": 0.0574
+      },
+      {
+        "term": "الدوله",
+        "mean_tfidf": 0.0546
+      },
+      {
+        "term": "الاسلاميه",
+        "mean_tfidf": 0.0544
+      },
+      {
+        "term": "الناس",
+        "mean_tfidf": 0.0525
+      },
+      {
+        "term": "السياسيه",
+        "mean_tfidf": 0.0484
+      },
+      {
+        "term": "الغرب",
+        "mean_tfidf": 0.0457
+      },
+      {
+        "term": "الانسان",
+        "mean_tfidf": 0.0451
+      }
+    ],
+    "science.fiction": [
+      {
+        "term": "البروفيسور",
+        "mean_tfidf": 0.0482
+      },
+      {
+        "term": "السيد",
+        "mean_tfidf": 0.0353
+      },
+      {
+        "term": "القبطان",
+        "mean_tfidf": 0.0292
+      },
+      {
+        "term": "شيء",
+        "mean_tfidf": 0.0278
+      },
+      {
+        "term": "السفينه",
+        "mean_tfidf": 0.0255
+      },
+      {
+        "term": "الامير",
+        "mean_tfidf": 0.0253
+      },
+      {
+        "term": "الامر",
+        "mean_tfidf": 0.0252
+      },
+      {
+        "term": "كومبز",
+        "mean_tfidf": 0.0252
+      },
+      {
+        "term": "جونزاليس",
+        "mean_tfidf": 0.0251
+      },
+      {
+        "term": "دينتون",
+        "mean_tfidf": 0.025
+      },
+      {
+        "term": "الساعه",
+        "mean_tfidf": 0.0249
+      },
+      {
+        "term": "فيلمر",
+        "mean_tfidf": 0.0239
+      }
+    ]
+  },
+  "results": [
+    {
+      "representation": "TF-IDF",
+      "classifier": "SVM",
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "f1_macro": 1.0
+    },
+    {
+      "representation": "TF-IDF",
+      "classifier": "Decision Tree",
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "f1_macro": 1.0
+    },
+    {
+      "representation": "TF-IDF",
+      "classifier": "Random Forest",
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "f1_macro": 1.0
+    },
+    {
+      "representation": "TF-IDF",
+      "classifier": "Logistic Regression",
+      "accuracy": 1.0,
+      "precision_macro": 1.0,
+      "recall_macro": 1.0,
+      "f1_macro": 1.0
+    },
+    {
+      "representation": "TF-IDF",
+      "classifier": "KNN",
+      "accuracy": 0.75,
+      "precision_macro": 0.8333,
+      "recall_macro": 0.75,
+      "f1_macro": 0.7333
+    }
+  ],
+  "cv_results": [
+    {
+      "representation": "TF-IDF",
+      "classifier": "SVM",
+      "accuracy_mean": 0.975,
+      "accuracy_std": 0.0306,
+      "precision_mean": 0.9778,
+      "recall_mean": 0.975,
+      "f1_mean": 0.9749,
+      "f1_std": 0.0307
+    },
+    {
+      "representation": "TF-IDF",
+      "classifier": "Logistic Regression",
+      "accuracy_mean": 0.9625,
+      "accuracy_std": 0.0306,
+      "precision_mean": 0.9667,
+      "recall_mean": 0.9625,
+      "f1_mean": 0.9624,
+      "f1_std": 0.0307
+    },
+    {
+      "representation": "TF-IDF",
+      "classifier": "Decision Tree",
+      "accuracy_mean": 0.9375,
+      "accuracy_std": 0.0395,
+      "precision_mean": 0.9417,
+      "recall_mean": 0.9375,
+      "f1_mean": 0.9374,
+      "f1_std": 0.0395
+    },
+    {
+      "representation": "TF-IDF",
+      "classifier": "Random Forest",
+      "accuracy_mean": 0.9375,
+      "accuracy_std": 0.0395,
+      "precision_mean": 0.9467,
+      "recall_mean": 0.9375,
+      "f1_mean": 0.937,
+      "f1_std": 0.0402
+    },
+    {
+      "representation": "TF-IDF",
+      "classifier": "KNN",
+      "accuracy_mean": 0.8125,
+      "accuracy_std": 0.1311,
+      "precision_mean": 0.8749,
+      "recall_mean": 0.8125,
+      "f1_mean": 0.7896,
+      "f1_std": 0.1705
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+﻿Modèle,Accuracy,Precision_macro,Recall_macro,F1_macro
+SVM,1.0,1.0,1.0,1.0
+Decision Tree,1.0,1.0,1.0,1.0
+Random Forest,1.0,1.0,1.0,1.0
+Logistic Regression,1.0,1.0,1.0,1.0
+KNN,0.75,0.8333333333333333,0.75,0.7333333333333334

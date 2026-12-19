@@ -1,0 +1,6 @@
+﻿Représentation,Classifieur,Accuracy,F1 (macro)
+TF-IDF,SVM,1.0,1.0
+TF-IDF,Arbre de décision,1.0,1.0
+TF-IDF,Forêt aléatoire,1.0,1.0
+TF-IDF,Régression logistique,1.0,1.0
+TF-IDF,KNN,0.75,0.7333333333333334
