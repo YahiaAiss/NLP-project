@@ -1,0 +1,6 @@
+﻿Representation,Modele,Accuracy,Precision_macro,Recall_macro,F1_macro
+Word2Vec,SVM,0.5323,0.4388,0.5156,0.4589
+Word2Vec,Decision Tree,0.4516,0.4462,0.4479,0.4367
+Word2Vec,Random Forest,0.5968,0.5803,0.5885,0.5818
+Word2Vec,KNN,0.5484,0.5448,0.5417,0.5257
+Word2Vec,Logistic Regression,0.4516,0.4144,0.4375,0.3924

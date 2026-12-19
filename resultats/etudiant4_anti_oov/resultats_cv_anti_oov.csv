@@ -1,0 +1,6 @@
+﻿Representation,Modele,Accuracy_moy,Accuracy_std,Precision_moy,Recall_moy,F1_moy,F1_std
+Anti-OOV,SVM,0.7492,0.0352,0.7746,0.7503,0.7474,0.0345
+Anti-OOV,Decision Tree,0.4434,0.0635,0.479,0.4484,0.4408,0.064
+Anti-OOV,Random Forest,0.7361,0.0263,0.7575,0.7356,0.7366,0.0256
+Anti-OOV,KNN,0.6124,0.0393,0.6309,0.6024,0.5871,0.0518
+Anti-OOV,Logistic Regression,0.7167,0.0495,0.7403,0.7171,0.7184,0.0457
