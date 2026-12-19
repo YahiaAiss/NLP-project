@@ -1,0 +1,6 @@
+Représentation,Classifieur,Accuracy,F1 (macro)
+BoW,SVM,1.0,1.0
+BoW,Arbre de décision,1.0,1.0
+BoW,Forêt aléatoire,0.9375,0.9372549019607843
+BoW,KNN,0.9375,0.9372549019607843
+BoW,Régression logistique,1.0,1.0
