@@ -1,0 +1,57 @@
+{
+  "student": "etudiant4",
+  "representation": "ArMorph-Subword (Anti-OOV)",
+  "feature_dim": 74226,
+  "oov_stats": {
+    "vocab_size": 74226,
+    "stem_oov_rate": 0.0554,
+    "token_oov_rate": 0.0055,
+    "subword_coverage_rate": 0.9945
+  },
+  "label_names": [
+    "literary.criticism",
+    "poetry"
+  ],
+  "results": [
+    {
+      "representation": "ArMorph-Subword (Anti-OOV)",
+      "classifier": "SVM",
+      "accuracy": 0.9,
+      "precision_macro": 0.9167,
+      "recall_macro": 0.9,
+      "f1_macro": 0.899
+    },
+    {
+      "representation": "ArMorph-Subword (Anti-OOV)",
+      "classifier": "Arbre de décision",
+      "accuracy": 0.8,
+      "precision_macro": 0.8125,
+      "recall_macro": 0.8,
+      "f1_macro": 0.798
+    },
+    {
+      "representation": "ArMorph-Subword (Anti-OOV)",
+      "classifier": "Forêt aléatoire",
+      "accuracy": 0.9,
+      "precision_macro": 0.9,
+      "recall_macro": 0.9,
+      "f1_macro": 0.9
+    },
+    {
+      "representation": "ArMorph-Subword (Anti-OOV)",
+      "classifier": "KNN",
+      "accuracy": 0.85,
+      "precision_macro": 0.8846,
+      "recall_macro": 0.85,
+      "f1_macro": 0.8465
+    },
+    {
+      "representation": "ArMorph-Subword (Anti-OOV)",
+      "classifier": "Régression logist.",
+      "accuracy": 0.85,
+      "precision_macro": 0.8535,
+      "recall_macro": 0.85,
+      "f1_macro": 0.8496
+    }
+  ]
+}
