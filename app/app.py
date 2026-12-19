@@ -15,18 +15,56 @@ from common.pretraitement import nettoyer, bow_vectoriser_corpus
 # CONFIGURATION : une entrée par représentation.
 # Pour ajouter TF-IDF, Word2Vec... il suffira d'ajouter un bloc ici.
 # ---------------------------------------------------------------
-CORPUS = ROOT / "corpus" / "etudiant1" / "corpus.json"
+CORPUS = ROOT / "corpus" / "harmonise" / "corpus.json"
+COMPARAISON_IMAGES = {
+    "Comparaison F1-macro (Test 20%)": ROOT / "resultats" / "comparaison" / "comparaison_representations_test.png",
+    "Comparaison F1-macro (CV 5 plis)": ROOT / "resultats" / "comparaison" / "comparaison_representations_cv.png",
+    "Heatmap F1-macro (CV 5 plis)": ROOT / "resultats" / "comparaison" / "heatmap_f1_representations.png",
+}
 REPRESENTATIONS = {
     "BoW": {
-        "test": ROOT / "resultats" / "resultats_bow_etudiant1.csv",
-        "cv": ROOT / "resultats" / "resultats_cv_bow_etudiant1.csv",
+        "test": ROOT / "resultats" / "etudiant1_bow" / "resultats_test_bow.csv",
+        "cv": ROOT / "resultats" / "etudiant1_bow" / "resultats_cv_bow.csv",
         "images": {
-            "Comparaison (test)": ROOT / "resultats" / "comparaison_classifieurs_bow.png",
-            "Matrices de confusion": ROOT / "resultats" / "matrices_confusion_bow.png",
-            "Validation croisée": ROOT / "resultats" / "cv_classifieurs_bow.png",
+            "Comparaison (test)": ROOT / "resultats" / "etudiant1_bow" / "comparaison_classifieurs_bow.png",
+            "Matrices de confusion": ROOT / "resultats" / "etudiant1_bow" / "matrices_confusion_bow.png",
+            "Validation croisée": ROOT / "resultats" / "etudiant1_bow" / "cv_classifieurs_bow.png",
         },
         "vocabulaire": ROOT / "modeles" / "vocabulaire_bow_etudiant1.joblib",
         "modeles": ROOT / "modeles" / "modeles_bow_etudiant1.joblib",
+    },
+    "TF-IDF": {
+        "test": ROOT / "resultats" / "etudiant2_tfidf" / "resultats_test_tfidf.csv",
+        "cv": ROOT / "resultats" / "etudiant2_tfidf" / "resultats_cv_tfidf.csv",
+        "images": {
+            "Comparaison (test)": ROOT / "resultats" / "etudiant2_tfidf" / "comparaison_classifieurs_tfidf.png",
+            "Matrices de confusion": ROOT / "resultats" / "etudiant2_tfidf" / "matrices_confusion_tfidf.png",
+            "Validation croisée": ROOT / "resultats" / "etudiant2_tfidf" / "cv_classifieurs_tfidf.png",
+        },
+        "vocabulaire": ROOT / "modeles" / "vocabulaire_tfidf_etudiant2.joblib",
+        "modeles": ROOT / "modeles" / "modeles_tfidf_etudiant2.joblib",
+    },
+    "Word2Vec": {
+        "test": ROOT / "resultats" / "etudiant3_word2vec" / "resultats_test_word2vec.csv",
+        "cv": ROOT / "resultats" / "etudiant3_word2vec" / "resultats_cv_word2vec.csv",
+        "images": {
+            "Comparaison (test)": ROOT / "resultats" / "etudiant3_word2vec" / "comparaison_classifieurs_word2vec.png",
+            "Matrices de confusion": ROOT / "resultats" / "etudiant3_word2vec" / "matrices_confusion_word2vec.png",
+            "Validation croisée": ROOT / "resultats" / "etudiant3_word2vec" / "cv_classifieurs_word2vec.png",
+        },
+        "vocabulaire": ROOT / "modeles" / "vocabulaire_word2vec_etudiant3.joblib",
+        "modeles": ROOT / "modeles" / "modeles_word2vec_etudiant3.joblib",
+    },
+    "Anti-OOV": {
+        "test": ROOT / "resultats" / "etudiant4_anti_oov" / "resultats_test_anti_oov.csv",
+        "cv": ROOT / "resultats" / "etudiant4_anti_oov" / "resultats_cv_anti_oov.csv",
+        "images": {
+            "Comparaison (test)": ROOT / "resultats" / "etudiant4_anti_oov" / "comparaison_classifieurs_anti_oov.png",
+            "Matrices de confusion": ROOT / "resultats" / "etudiant4_anti_oov" / "matrices_confusion_anti_oov.png",
+            "Validation croisée": ROOT / "resultats" / "etudiant4_anti_oov" / "cv_classifieurs_anti_oov.png",
+        },
+        "vocabulaire": ROOT / "modeles" / "vocabulaire_anti_oov_etudiant4.joblib",
+        "modeles": ROOT / "modeles" / "modeles_anti_oov_etudiant4.joblib",
     },
 }
 
@@ -72,7 +110,7 @@ if not CORPUS.exists():
 
 livres = charger_corpus()
 df_livres = pd.DataFrame(
-    [{"id": b["id"], "theme": b["theme"], "split": b.get("split", ""), "nb_mots": b["nb_mots"]}
+    [{"id": b["id"], "theme": b["theme"], "collected_by": b.get("collected_by", ""), "split": b.get("split", ""), "nb_mots": b["nb_mots"]}
      for b in livres]
 )
 
@@ -82,7 +120,7 @@ df_livres = pd.DataFrame(
 st.sidebar.title("Navigation")
 page = st.sidebar.radio(
     "Page",
-    ["Accueil", "Consulter le corpus", "Résultats", "Classifier un texte"],
+    ["Accueil", "Consulter le corpus", "Résultats"],
 )
 
 # ---------------------------------------------------------------
@@ -116,16 +154,20 @@ if page == "Accueil":
 elif page == "Consulter le corpus":
     st.title("Consulter le corpus")
 
-    col1, col2 = st.columns(2)
+    col1, col2, col3 = st.columns(3)
     themes = ["Tous"] + sorted(df_livres["theme"].unique())
     theme_choisi = col1.selectbox("Thème", themes)
     jeu_choisi = col2.selectbox("Jeu", ["Tous", "train", "test"])
+    etudiants = ["Tous"] + sorted(e for e in df_livres["collected_by"].unique() if e)
+    etudiant_choisi = col3.selectbox("Collecté par", etudiants)
 
     filtre = df_livres
     if theme_choisi != "Tous":
         filtre = filtre[filtre["theme"] == theme_choisi]
     if jeu_choisi != "Tous":
         filtre = filtre[filtre["split"] == jeu_choisi]
+    if etudiant_choisi != "Tous":
+        filtre = filtre[filtre["collected_by"] == etudiant_choisi]
 
     st.write(f"{len(filtre)} livre(s)")
     st.dataframe(filtre, hide_index=True)
@@ -170,6 +212,12 @@ elif page == "Résultats":
     else:
         st.info("Pas de fichier pour ce type d'évaluation.")
 
+    comp_dispo = [(titre, ch) for titre, ch in COMPARAISON_IMAGES.items() if ch.exists()]
+    if comp_dispo:
+        with st.expander("Graphiques de comparaison globale", expanded=True):
+            for titre, ch in comp_dispo:
+                st.image(str(ch), caption=titre)
+
     # --- détail d'une représentation ---
     st.subheader("Détail par représentation")
     nom_rep = st.selectbox("Représentation", list(disponibles.keys()))
@@ -195,54 +243,4 @@ elif page == "Résultats":
                 st.image(str(chemin), caption=titre)
                 trouve = True
         if not trouve:
-            st.info("Aucune image trouvée.")
-
-# ---------------------------------------------------------------
-# PAGE 4 : Classifier un texte
-# ---------------------------------------------------------------
-else:
-    st.title("Classifier un texte")
-
-    dispo = {nom: cfg for nom, cfg in REPRESENTATIONS.items()
-             if cfg["vocabulaire"].exists() and cfg["modeles"].exists()}
-    if not dispo:
-        st.warning("Aucun modèle sauvegardé trouvé dans le dossier modeles/.")
-        st.stop()
-
-    c1, c2 = st.columns(2)
-    nom_rep = c1.selectbox("Représentation", list(dispo.keys()))
-    vocabulaire = charger_joblib(dispo[nom_rep]["vocabulaire"])
-    modeles = charger_joblib(dispo[nom_rep]["modeles"])
-    nom_modele = c2.selectbox("Classifieur", list(modeles.keys()))
-
-    livres_test = [b for b in livres if b.get("split") == "test"]
-    options = ["(saisie libre)"] + [f"{b['id']} ({b['theme']})" for b in livres_test]
-    choix = st.selectbox("Exemple : prendre un livre du jeu de test", options)
-
-    texte_initial = ""
-    if choix != "(saisie libre)":
-        id_choisi = choix.split(" ")[0]
-        livre = next(b for b in livres_test if b["id"] == id_choisi)
-        texte_initial = " ".join(livre["text"].split()[:2000])
-
-    texte = st.text_area("Texte arabe à classifier", value=texte_initial, height=250,
-                         key=f"texte_{choix}")
-
-    if st.button("Classifier"):
-        if not texte.strip():
-            st.warning("Écris ou colle d'abord un texte.")
-        else:
-            propre = nettoyer(texte)
-            mots = propre.split()
-            if not mots:
-                st.warning("Après nettoyage, il ne reste aucun mot.")
-            else:
-                inconnus = sum(1 for m in mots if m not in vocabulaire)
-                vecteur = bow_vectoriser_corpus([propre], vocabulaire)
-                prediction = modeles[nom_modele].predict(vecteur)[0]
-
-                st.success(f"Thème prédit : **{prediction}**")
-                st.write(f"Mots après nettoyage : {len(mots)}  |  "
-                         f"hors vocabulaire : {inconnus} ({100 * inconnus / len(mots):.1f} %)")
-                if choix != "(saisie libre)":
-                    st.write(f"Thème réel : **{livre['theme']}**")
+            st.info("Aucune image trouvée.")    
