@@ -15,7 +15,7 @@ from common.pretraitement import nettoyer, bow_vectoriser_corpus
 # CONFIGURATION : une entrée par représentation.
 # Pour ajouter TF-IDF, Word2Vec... il suffira d'ajouter un bloc ici.
 # ---------------------------------------------------------------
-CORPUS = ROOT / "corpus.json"
+CORPUS = ROOT / "corpus" / "etudiant1" / "corpus.json"
 REPRESENTATIONS = {
     "BoW": {
         "test": ROOT / "resultats" / "resultats_bow_etudiant1.csv",
