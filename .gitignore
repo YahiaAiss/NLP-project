@@ -1,0 +1,26 @@
+# Modèles entraînés (trop volumineux / régénérables par les scripts)
+*.joblib
+*.pkl
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.Python
+.venv/
+venv/
+env/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# Environnement & IDE
+.env
+.vscode/
+.idea/
+
+# Système
+.DS_Store
+Thumbs.db
+*.log
