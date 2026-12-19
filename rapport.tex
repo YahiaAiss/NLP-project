@@ -1,0 +1,514 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage{geometry}
+\geometry{margin=2.2cm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{float}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{array}
+\usepackage{listings}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!60!black,
+    citecolor=blue!60!black
+}
+
+\lstset{
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    backgroundcolor=\color{gray!8}
+}
+
+\begin{document}
+
+% ============================================================
+% PAGE DE GARDE
+% ============================================================
+\begin{titlepage}
+    \centering
+    {\large \textbf{République Algérienne Démocratique et Populaire}}\\[0.2cm]
+    {\large \textbf{Ministère de l'Enseignement Supérieur et de la Recherche Scientifique}}\\[0.4cm]
+    {\Large \textbf{Université des Sciences et de la Technologie Houari Boumediene (USTHB)}}\\[0.2cm]
+    {\large Faculté d'Informatique --- Master 2 High Performance Computing (HPC)}\\[1.5cm]
+
+    \rule{\linewidth}{0.8pt}\\[0.6cm]
+    {\Huge \textbf{Classification Thématique de Livres Arabes}}\\[0.35cm]
+    {\Large \textit{Étude comparative de quatre représentations vectorielles sur le corpus \texttt{safahat.org}}}\\[0.4cm]
+    \rule{\linewidth}{0.8pt}\\[1.5cm]
+
+    {\large \textbf{Module :} Traitement Automatique du Langage Naturel (NLP)}\\[1.2cm]
+
+    \begin{minipage}[t]{0.48\textwidth}
+        \raggedright
+        \textbf{Réalisé par :}\\
+        Islam Alouane (Étudiant 1 --- BoW)\\
+        Koudri Abderraouf (Étudiant 2 --- TF-IDF)\\
+        Boutemedjet Racem (Étudiant 3 --- Word2Vec)\\
+        Yahia Aissani (Étudiant 4 --- Anti-OOV)
+    \end{minipage}
+    \hfill
+    \begin{minipage}[t]{0.45\textwidth}
+        \raggedleft
+        \textbf{Encadré par :}\\
+        Dr. S. Kali Ali
+    \end{minipage}
+
+    \vfill
+
+    \textbf{Dépôt GitHub du projet :}\\
+    \url{https://github.com/YahiaAiss/NLP-project}\\[0.8cm]
+
+    {\large Année universitaire 2026 / 2027}
+\end{titlepage}
+
+% ============================================================
+% TABLES DES MATIÈRES, FIGURES ET TABLEAUX
+% ============================================================
+\tableofcontents
+\listoffigures
+\listoftables
+\newpage
+
+% ============================================================
+\section{Introduction}
+% ============================================================
+\subsection{Contexte général}
+La classification automatique de documents textuels constitue l'une des tâches fondamentales du Traitement Automatique du Langage Naturel (NLP). Elle consiste à associer automatiquement un texte à une ou plusieurs catégories thématiques prédéfinies à partir de son contenu lexical, syntaxique ou sémantique. Si cette tâche est largement maîtrisée pour l'anglais ou le français, son application à la \textbf{langue arabe} soulève des difficultés scientifiques et techniques spécifiques.
+
+L'arabe est en effet une langue morphologiquement riche et dérivationnelle : à partir d'une même racine trilitère ou quadrilitère, de nombreuses formes fléchies sont générées par ajout de préfixes, infixes et suffixes (pronoms agglutinés, prépositions, marques de genre, nombre et temps). À cette complexité morphologique s'ajoutent :
+\begin{itemize}
+    \item la présence facultative de voyelles courtes (diacritiques / \textit{harakat}) qui modifie l'écriture d'un même mot selon les ouvrages ;
+    \item les variations orthographiques courantes sur l'\textit{Alif} (\texttt{U+0623 / U+0625 / U+0622 / U+0627}), le \textit{Ta Marbouta} (\texttt{U+0629 / U+0647}) et l'\textit{Alif Maksoura} (\texttt{U+0649 / U+064A}) ;
+    \item un taux élevé de mots hors vocabulaire (\textbf{OOV}, \textit{Out-Of-Vocabulary}) lorsqu'un modèle entraîné sur un ensemble de livres rencontre des variantes morphologiques inédites dans le jeu de test.
+\end{itemize}
+
+\subsection{Objectifs du mini-projet}
+Ce projet a pour objectif de concevoir, d'implémenter et d'évaluer une chaîne complète de classification thématique de livres arabes collectés depuis la bibliothèque numérique \texttt{safahat.org} (Fondation Hindawi). Plus précisément, notre démarche vise à :
+\begin{enumerate}
+    \item construire automatiquement un corpus multi-thèmes équilibré et reproductible par scraping HTML ;
+    \item unifier le nettoyage et le prétraitement linguistique dans un module partagé (\texttt{common/pretraitement.py}) ;
+    \item comparer équitablement \textbf{quatre représentations vectorielles} --- \textbf{Bag-of-Words (BoW)}, \textbf{TF-IDF}, \textbf{Word2Vec (CBOW)} et une représentation hybride \textbf{Anti-OOV} --- en maintenant identiques le corpus, le découpage train/test, la validation croisée et les cinq classifieurs ;
+    \item développer une application web interactive sous \textbf{Flask} (\texttt{app/app.py}) permettant de consulter le corpus collecté, d'explorer les résultats et de tester la classification en direct.
+\end{enumerate}
+
+% ============================================================
+\section{Présentation de l'article de référence}
+% ============================================================
+Notre travail s'appuie sur l'article de référence suivant~\cite{sabri2022} :
+\begin{quote}
+    T. Sabri, O. El Beggar, M. Kissi, \textit{``Comparative study of Arabic text classification using feature vectorization methods''}, \textit{Procedia Computer Science}, vol. 198, pp. 269--275, 2022.
+\end{quote}
+
+\subsection{Méthodologie et apports de l'article}
+Dans cette étude, Sabri et al. analysent l'influence de la phase de vectorisation sur la performance de la classification de textes arabes. Leur protocole repose sur :
+\begin{itemize}
+    \item un prétraitement linguistique adapté à l'arabe (suppression des diacritiques, normalisation des caractères, filtrage des mots vides et racinisation) ;
+    \item la comparaison de méthodes de vectorisation statistiques (comptage fréquentiel BoW, pondération TF-IDF) et sémantiques distribuées (plongements lexicaux Word2Vec) ;
+    \item l'évaluation systématique de cinq algorithmes d'apprentissage supervisé : \textbf{Support Vector Machine (SVM)}, \textbf{Decision Tree}, \textbf{Random Forest}, \textbf{K-Nearest Neighbors (KNN)} et \textbf{Logistic Regression}.
+\end{itemize}
+
+\subsection{Positionnement de notre projet}
+Nous reproduisons fidèlement l'architecture comparative proposée par Sabri et al.~\cite{sabri2022} (les cinq mêmes classifieurs et les représentations BoW, TF-IDF et Word2Vec), tout en l'appliquant à un corpus littéraire réel de livres complets issus de \texttt{safahat.org} et en introduisant une quatrième représentation originale dédiée à la réduction du problème OOV (\textbf{Anti-OOV}, combinant racinisation arabe \textit{ISRIStemmer}~\cite{isri2005} et sous-mots de caractères).
+
+% ============================================================
+\section{Description du corpus construit}
+% ============================================================
+\subsection{Collecte automatique sur \texttt{safahat.org}}
+Les données proviennent du site \texttt{safahat.org} (Fondation Hindawi)~\cite{hindawi}, qui propose des ouvrages arabes en libre accès organisés par catégories thématiques. Chaque étudiant a collecté automatiquement 40 livres pour chacun de ses deux thèmes assignés (soit 80 livres par étudiant et 320 livres bruts au total), en conservant les pages HTML sources ainsi que les métadonnées et le texte extrait au format JSON (et XML pour l'étudiant 4).
+
+\subsection{Audit initial, déduplication et harmonisation}
+Lors de la mise en commun du travail du groupe, l'audit des quatre corpus individuels (\texttt{scripts/harmoniser\_corpus.py}) a mis en évidence deux points critiques :
+\begin{enumerate}
+    \item \textbf{Présence de 5 livres en double :} certains ouvrages appartenaient à deux thèmes différents sur le site et avaient donc été collectés par deux étudiants distincts :
+    \begin{itemize}
+        \item \texttt{24060925} et \texttt{27197141} (présents dans \texttt{politics} et \texttt{philosophy}) ;
+        \item \texttt{63804040} et \texttt{95130464} (présents dans \texttt{politics} et \texttt{history}) ;
+        \item \texttt{46369275} (présent dans \texttt{history} et \texttt{literary.criticism}).
+    \end{itemize}
+    Afin d'éviter toute fuite de données entre l'entraînement et le test, ces 5 doublons ont été supprimés lors de la fusion.
+    \item \textbf{Textes trop courts :} 8 ouvrages (principalement en poésie) contenaient moins de 20 mots après nettoyage et ont été écartés.
+\end{enumerate}
+
+Le corpus harmonisé final (\texttt{corpus/harmonise/corpus.json}) regroupe ainsi \textbf{307 livres uniques} répartis sur \textbf{8 thèmes}, découpés de façon stratifiée en \textbf{245 livres d'entraînement (80\,\%)} et \textbf{62 livres de test (20\,\%)}.
+
+\subsection{Prétraitement linguistique unifié}
+Tous les livres du corpus harmonisé sont nettoyés par une fonction unique \texttt{nettoyer()} définie dans \texttt{common/pretraitement.py}~\cite{nltk}:
+\begin{enumerate}
+    \item suppression des bandeaux de navigation et mentions légales de la Fondation Hindawi ;
+    \item suppression des diacritiques (\texttt{\textbackslash u064B--\textbackslash u0652}, \texttt{\textbackslash u0670}) et du \textit{tatweel} (\texttt{\textbackslash u0640}) ;
+    \item normalisation des lettres arabes : \textit{Alif} (\texttt{U+0623, U+0625, U+0622} $\rightarrow$ \texttt{U+0627}), \textit{Alif Maksoura} (\texttt{U+0649} $\rightarrow$ \texttt{U+064A}) et \textit{Ta Marbouta} (\texttt{U+0629} $\rightarrow$ \texttt{U+0647}) ;
+    \item conservation exclusive des lettres arabes (\texttt{\textbackslash u0621--\textbackslash u063A}, \texttt{\textbackslash u0641--\textbackslash u064A}) et suppression des mots vides arabes (liste NLTK enrichie de mots-outils fréquents normalisés).
+\end{enumerate}
+
+\begin{table}[H]
+    \centering
+    \caption{Statistiques détaillées du corpus harmonisé par thème (après nettoyage).}
+    \label{tab:corpus}
+    \begin{tabular}{llrrrr}
+        \toprule
+        \textbf{Thème} & \textbf{Collecté par} & \textbf{Livres} & \textbf{Mots totaux} & \textbf{Moyenne} & \textbf{Min} \\
+        \midrule
+        \texttt{politics}           & Étudiant 1 & 40 & 963\,443   & 24\,086 & 2\,380 \\
+        \texttt{science.fiction}    & Étudiant 1 & 40 & 399\,325   & 9\,983  & 973    \\
+        \texttt{social.sciences}    & Étudiant 2 & 40 & 896\,326   & 22\,408 & 6\,179 \\
+        \texttt{plays}              & Étudiant 2 & 40 & 390\,390   & 9\,760  & 1\,277 \\
+        \texttt{philosophy}         & Étudiant 3 & 38 & 814\,015   & 21\,421 & 1\,646 \\
+        \texttt{history}            & Étudiant 3 & 38 & 1\,056\,873 & 27\,812 & 651    \\
+        \texttt{literary.criticism} & Étudiant 4 & 39 & 1\,129\,686 & 28\,966 & 1\,910 \\
+        \texttt{poetry}             & Étudiant 4 & 32 & 234\,007   & 7\,313  & 106    \\
+        \midrule
+        \textbf{Total}              & \textbf{Groupe} & \textbf{307} & \textbf{5\,884\,065} & --- & --- \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+On observe une forte hétérogénéité de longueur entre les thèmes : les ouvrages de critique littéraire (\texttt{literary.criticism}) et d'histoire (\texttt{history}) dépassent en moyenne 27\,000 mots, tandis que la poésie (\texttt{poetry}) et le théâtre (\texttt{plays}) sont nettement plus courts (respectivement 7\,313 et 9\,760 mots en moyenne).
+
+% ============================================================
+\section{Présentation des méthodes de représentation}
+% ============================================================
+Afin d'isoler strictement l'effet de la représentation textuelle, toutes les méthodes partent du même texte nettoyé et sont ajustées (\texttt{fit}) uniquement sur les données d'entraînement de chaque split ou pli.
+
+\subsection{Étudiant 1 : Bag-of-Words (BoW)}
+Le modèle \textit{Bag-of-Words} construit un vocabulaire ordonné $V$ à partir de l'ensemble des mots distincts observés dans le jeu d'entraînement ($|V| = 303\,148$ mots sur le split 80\,\%). Chaque document $d$ est représenté par un vecteur creux $x_d \in \mathbb{N}^{|V|}$ où la composante $j$ vaut simplement le nombre d'occurrences du mot $w_j$ dans $d$ :
+\[
+    x_{d,j} = \mathrm{tf}(w_j, d)
+\]
+Cette représentation est simple et interprétable, mais génère des vecteurs très creux, sensibles à la longueur des livres et incapables de représenter les mots absents de $V$ (OOV).
+
+\subsection{Étudiant 2 : TF-IDF}
+La représentation TF-IDF pondère la fréquence locale d'un mot dans un livre par sa rareté globale dans le corpus d'entraînement ($N$ documents) :
+\[
+    \mathrm{tf}_{\text{rel}}(w_j, d) = \frac{\mathrm{tf}(w_j, d)}{|d|}, \qquad
+    \mathrm{idf}(w_j) = \log\left(\frac{N}{n_{w_j} + 1}\right)
+\]
+où $n_{w_j}$ est le nombre de documents d'entraînement contenant $w_j$. Le vecteur obtenu est ensuite normalisé en norme $L_2$ ($\|x_d\|_2 = 1$), ce qui neutralise les écarts de longueur entre thèmes (poésie vs critique littéraire).
+
+\subsection{Étudiant 3 : Word2Vec (CBOW)}
+Word2Vec~\cite{mikolov2013} apprend un espace vectoriel dense continu de dimension $D = 100$ selon l'architecture \textit{Continuous Bag-of-Words} (CBOW), qui prédit un mot cible à partir de son contexte local (fenêtre $w = 2$, fréquence minimale $\texttt{min\_count} = 5$, 5 époques, implémenté avec \texttt{gensim}~\cite{rehurek2010} en suivant les hyperparamètres du notebook de l'étudiant 3). Le vecteur d'un livre $d$ est obtenu par la moyenne des vecteurs des mots connus :
+\[
+    v_d = \frac{1}{|d \cap V|} \sum_{w \in d \cap V} \mathrm{emb}(w)
+\]
+Si aucun mot du document n'appartient au vocabulaire $V$, $v_d$ vaut le vecteur nul.
+
+\subsection{Étudiant 4 : Représentation Anti-OOV (\textit{ArMorph-Subword})}
+Pour pallier la richesse morphologique de l'arabe et le taux élevé de mots OOV, la représentation Anti-OOV combine deux espaces complémentaires pondérés :
+\begin{enumerate}
+    \item \textbf{Espace morphologique de racines :} chaque mot nettoyé est réduit à sa racine à l'aide du raciniseur \textit{ISRIStemmer}~\cite{isri2005} (étape interne à la représentation), puis vectorisé en TF-IDF sublinéaire sur les unigrammes et bigrammes de racines ($\texttt{min\_df}=2$, $\texttt{max\_features}=8000$, poids $\alpha = 0{,}55$).
+    \item \textbf{Espace sous-mots de caractères :} extraction des $n$-grammes de caractères avec bordures de mots (\texttt{char\_wb}, $n \in \{3, 4\}$, $\texttt{min\_df}=2$, TF-IDF sublinéaire, poids $\beta = 0{,}45$).
+\end{enumerate}
+Les deux matrices sont concaténées puis normalisées en norme $L_2$ :
+\[
+    x_d = \mathrm{normalize}_{L_2}\Big(\big[\, 0{,}55 \cdot X_{\text{racines}}(d) \;\Vert\; 0{,}45 \cdot X_{\text{char\_wb}}(d) \,\big]\Big)
+\]
+Ainsi, même si une forme fléchie précise est absente du vocabulaire d'entraînement, sa racine et ses sous-mots de 3--4 caractères restent capturés par le classifieur.
+
+% ============================================================
+\section{Protocole expérimental}
+% ============================================================
+L'évaluation complète est centralisée dans \texttt{common/evaluation.py} et exécutée par \texttt{scripts/evaluer\_toutes\_representations.py} à l'aide de \texttt{scikit-learn}~\cite{pedregosa2011} :
+\begin{itemize}
+    \item \textbf{Jeu de test (Hold-out 80/20) :} 245 livres d'entraînement et 62 livres de test, découpage stratifié avec \texttt{random\_state=42}.
+    \item \textbf{Validation croisée (5 plis) :} \texttt{StratifiedKFold(n\_splits=5, shuffle=True, random\_state=42)} sur les 307 livres, avec ré-ajustement complet du vectoriseur à chaque pli.
+    \item \textbf{Cinq classifieurs évalués :}
+    \begin{itemize}
+        \item \textbf{SVM :} \texttt{LinearSVC(random\_state=42, class\_weight="balanced", max\_iter=5000)}
+        \item \textbf{Decision Tree :} \texttt{DecisionTreeClassifier(random\_state=42, class\_weight="balanced")}
+        \item \textbf{Random Forest :} \texttt{RandomForestClassifier(n\_estimators=300, random\_state=42, class\_weight="balanced")}
+        \item \textbf{KNN :} \texttt{KNeighborsClassifier(n\_neighbors=5, metric="cosine", algorithm="brute")}
+        \item \textbf{Logistic Regression :} \texttt{LogisticRegression(max\_iter=1000, tol=1e-3, solver="lbfgs", class\_weight="balanced", random\_state=42)}
+    \end{itemize}
+    \item \textbf{Métriques :} \textit{Accuracy}, \textit{Precision macro}, \textit{Recall macro} et \textit{F1-macro} (moyenne et écart-type en CV). Le recours aux moyennes \textit{macro} garantit que chaque thème pèse de manière égale dans l'évaluation globale.
+\end{itemize}
+
+% ============================================================
+\section{Résultats obtenus}
+% ============================================================
+\subsection{Tableaux récapitulatifs (Test 20\,\% et Validation croisée 5 plis)}
+Les tableaux~\ref{tab:res_test} et~\ref{tab:res_cv} présentent les scores exacts mesurés sur le corpus harmonisé.
+
+\begin{table}[H]
+    \centering
+    \caption{Performances sur le jeu de test (20\,\% --- 62 livres, 8 thèmes).}
+    \label{tab:res_test}
+    \begin{tabular}{llcccc}
+        \toprule
+        \textbf{Représentation} & \textbf{Modèle} & \textbf{Accuracy} & \textbf{Precision\_macro} & \textbf{Recall\_macro} & \textbf{F1\_macro} \\
+        \midrule
+        BoW      & SVM                 & 0,6452 & 0,7151 & 0,6510 & 0,6226 \\
+        BoW      & Decision Tree       & 0,5806 & 0,5932 & 0,5781 & 0,5700 \\
+        BoW      & Random Forest       & 0,6774 & 0,6747 & 0,6875 & 0,6681 \\
+        BoW      & KNN                 & 0,5968 & 0,6944 & 0,5938 & 0,5927 \\
+        BoW      & Logistic Regression & 0,6774 & 0,7403 & 0,6823 & 0,6537 \\
+        \midrule
+        TF-IDF   & SVM                 & 0,6935 & 0,7287 & 0,6875 & 0,6860 \\
+        TF-IDF   & Decision Tree       & 0,4032 & 0,3784 & 0,4062 & 0,3819 \\
+        TF-IDF   & Random Forest       & 0,6774 & 0,6670 & 0,6823 & 0,6696 \\
+        TF-IDF   & KNN                 & 0,6290 & 0,6860 & 0,6250 & 0,6213 \\
+        TF-IDF   & Logistic Regression & 0,7258 & 0,7299 & 0,7188 & 0,7132 \\
+        \midrule
+        Word2Vec & SVM                 & 0,5323 & 0,4388 & 0,5156 & 0,4589 \\
+        Word2Vec & Decision Tree       & 0,4516 & 0,4462 & 0,4479 & 0,4367 \\
+        Word2Vec & Random Forest       & 0,5968 & 0,5803 & 0,5885 & 0,5818 \\
+        Word2Vec & KNN                 & 0,5484 & 0,5448 & 0,5417 & 0,5257 \\
+        Word2Vec & Logistic Regression & 0,4516 & 0,4144 & 0,4375 & 0,3924 \\
+        \midrule
+        \textbf{Anti-OOV} & \textbf{SVM} & \textbf{0,7581} & \textbf{0,7914} & \textbf{0,7656} & \textbf{0,7578} \\
+        Anti-OOV & Decision Tree       & 0,4677 & 0,4847 & 0,4792 & 0,4674 \\
+        Anti-OOV & Random Forest       & 0,6613 & 0,6456 & 0,6667 & 0,6475 \\
+        Anti-OOV & KNN                 & 0,6774 & 0,6869 & 0,6667 & 0,6390 \\
+        Anti-OOV & Logistic Regression & 0,7097 & 0,7137 & 0,7135 & 0,7075 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\begin{table}[H]
+    \centering
+    \caption{Performances en validation croisée 5 plis (\texttt{StratifiedKFold}, \texttt{random\_state=42}).}
+    \label{tab:res_cv}
+    \small
+    \setlength{\tabcolsep}{4pt}
+    \begin{tabular}{llcccccc}
+        \toprule
+        \textbf{Représentation} & \textbf{Modèle} & \textbf{Acc\_moy} & \textbf{Acc\_std} & \textbf{Prec\_moy} & \textbf{Rec\_moy} & \textbf{F1\_moy} & \textbf{F1\_std} \\
+        \midrule
+        BoW      & SVM                 & 0,6743 & 0,0494 & 0,7240 & 0,6790 & 0,6684 & 0,0516 \\
+        BoW      & Decision Tree       & 0,4824 & 0,0518 & 0,4902 & 0,4832 & 0,4677 & 0,0567 \\
+        BoW      & Random Forest       & 0,6318 & 0,0210 & 0,6352 & 0,6339 & 0,6251 & 0,0270 \\
+        BoW      & KNN                 & 0,5766 & 0,0478 & 0,6374 & 0,5728 & 0,5667 & 0,0469 \\
+        BoW      & Logistic Regression & 0,6938 & 0,0532 & 0,7384 & 0,6976 & 0,6901 & 0,0523 \\
+        \midrule
+        TF-IDF   & SVM                 & 0,7391 & 0,0586 & 0,7611 & 0,7351 & 0,7309 & 0,0609 \\
+        TF-IDF   & Decision Tree       & 0,4428 & 0,0404 & 0,4509 & 0,4378 & 0,4323 & 0,0257 \\
+        TF-IDF   & Random Forest       & 0,6707 & 0,0427 & 0,6831 & 0,6704 & 0,6648 & 0,0416 \\
+        TF-IDF   & KNN                 & 0,5733 & 0,0808 & 0,6440 & 0,5723 & 0,5660 & 0,0868 \\
+        TF-IDF   & Logistic Regression & 0,7131 & 0,0383 & 0,7324 & 0,7092 & 0,7025 & 0,0425 \\
+        \midrule
+        Word2Vec & SVM                 & 0,4984 & 0,0175 & 0,4915 & 0,4918 & 0,4420 & 0,0211 \\
+        Word2Vec & Decision Tree       & 0,4171 & 0,0632 & 0,4276 & 0,4110 & 0,3976 & 0,0522 \\
+        Word2Vec & Random Forest       & 0,5437 & 0,0613 & 0,5674 & 0,5393 & 0,5339 & 0,0643 \\
+        Word2Vec & KNN                 & 0,4788 & 0,0263 & 0,4847 & 0,4735 & 0,4528 & 0,0219 \\
+        Word2Vec & Logistic Regression & 0,4428 & 0,0459 & 0,4514 & 0,4384 & 0,3932 & 0,0421 \\
+        \midrule
+        \textbf{Anti-OOV} & \textbf{SVM} & \textbf{0,7492} & \textbf{0,0352} & \textbf{0,7746} & \textbf{0,7503} & \textbf{0,7474} & \textbf{0,0345} \\
+        Anti-OOV & Decision Tree       & 0,4434 & 0,0635 & 0,4790 & 0,4484 & 0,4408 & 0,0640 \\
+        Anti-OOV & Random Forest       & 0,7361 & 0,0263 & 0,7575 & 0,7356 & 0,7366 & 0,0256 \\
+        Anti-OOV & KNN                 & 0,6124 & 0,0393 & 0,6309 & 0,6024 & 0,5871 & 0,0518 \\
+        Anti-OOV & Logistic Regression & 0,7167 & 0,0495 & 0,7403 & 0,7171 & 0,7184 & 0,0457 \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+\subsection{Comparaison visuelle globale des 4 représentations}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{resultats/comparaison/comparaison_representations_test.png}
+    \caption{Comparaison des scores F1-macro sur le jeu de test (20\,\%) entre les 4 représentations.}
+    \label{fig:comp_test}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{resultats/comparaison/comparaison_representations_cv.png}
+    \caption{Comparaison des scores F1-macro en validation croisée 5 plis (moyenne $\pm$ écart-type).}
+    \label{fig:comp_cv}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.85\textwidth]{resultats/comparaison/heatmap_f1_representations.png}
+    \caption{Heatmap récapitulative des scores F1-macro en validation croisée 5 plis.}
+    \label{fig:heatmap}
+\end{figure}
+
+\subsection{Résultats détaillés par représentation}
+Les figures suivantes présentent, pour chaque étudiant, la comparaison sur le jeu de test, la stabilité en validation croisée 5 plis et les matrices de confusion des 5 classifieurs.
+
+\subsubsection{Étudiant 1 --- Bag-of-Words (BoW)}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{resultats/etudiant1_bow/comparaison_classifieurs_bow.png}
+    \hfill
+    \includegraphics[width=0.48\textwidth]{resultats/etudiant1_bow/cv_classifieurs_bow.png}
+    \caption{BoW : comparaison des classifieurs sur le jeu de test (gauche) et en CV 5 plis (droite).}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{resultats/etudiant1_bow/matrices_confusion_bow.png}
+    \caption{BoW : matrices de confusion des 5 classifieurs (test 20\,\%).}
+\end{figure}
+
+\subsubsection{Étudiant 2 --- TF-IDF}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{resultats/etudiant2_tfidf/comparaison_classifieurs_tfidf.png}
+    \hfill
+    \includegraphics[width=0.48\textwidth]{resultats/etudiant2_tfidf/cv_classifieurs_tfidf.png}
+    \caption{TF-IDF : comparaison des classifieurs sur le jeu de test (gauche) et en CV 5 plis (droite).}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{resultats/etudiant2_tfidf/matrices_confusion_tfidf.png}
+    \caption{TF-IDF : matrices de confusion des 5 classifieurs (test 20\,\%).}
+\end{figure}
+
+\subsubsection{Étudiant 3 --- Word2Vec (CBOW)}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{resultats/etudiant3_word2vec/comparaison_classifieurs_word2vec.png}
+    \hfill
+    \includegraphics[width=0.48\textwidth]{resultats/etudiant3_word2vec/cv_classifieurs_word2vec.png}
+    \caption{Word2Vec : comparaison des classifieurs sur le jeu de test (gauche) et en CV 5 plis (droite).}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{resultats/etudiant3_word2vec/matrices_confusion_word2vec.png}
+    \caption{Word2Vec : matrices de confusion des 5 classifieurs (test 20\,\%).}
+\end{figure}
+
+\subsubsection{Étudiant 4 --- Anti-OOV (\textit{ISRIStemmer} + \texttt{char\_wb})}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.48\textwidth]{resultats/etudiant4_anti_oov/comparaison_classifieurs_anti_oov.png}
+    \hfill
+    \includegraphics[width=0.48\textwidth]{resultats/etudiant4_anti_oov/cv_classifieurs_anti_oov.png}
+    \caption{Anti-OOV : comparaison des classifieurs sur le jeu de test (gauche) et en CV 5 plis (droite).}
+\end{figure}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{resultats/etudiant4_anti_oov/matrices_confusion_anti_oov.png}
+    \caption{Anti-OOV : matrices de confusion des 5 classifieurs (test 20\,\%).}
+\end{figure}
+
+% ============================================================
+\section{Comparaison, discussion et application web}
+% ============================================================
+\subsection{Analyse critique des observations}
+L'analyse comparative sur les 307 livres (8 thèmes) fait ressortir cinq observations clés :
+\begin{enumerate}
+    \item \textbf{Apport décisif de la représentation Anti-OOV :} la fusion de racines arabes (\textit{ISRIStemmer}) et de sous-mots de caractères (\texttt{char\_wb} 3--4) obtient les meilleurs scores aussi bien sur le test (\textbf{SVM : Accuracy = 0,7581, F1 = 0,7578}) qu'en CV 5 plis (\textbf{SVM : Accuracy = 0,7492 $\pm$ 0,0352, F1 = 0,7474 $\pm$ 0,0345}). Elle présente aussi la meilleure stabilité (écart-type de 0,0345 contre 0,0609 pour TF-IDF) et fait progresser fortement \textbf{Random Forest} en CV (0,7366 contre 0,6648 pour TF-IDF).
+    \item \textbf{Supériorité de TF-IDF sur BoW :} conformément à Sabri et al.~\cite{sabri2022}, la pondération IDF et la normalisation $L_2$ améliorent les modèles linéaires (\textbf{SVM CV : 0,7309} contre \textbf{0,6684} pour BoW). BoW souffre de la très grande dimension du vocabulaire (303\,148 mots) et de la disparité de longueur des ouvrages.
+    \item \textbf{Limites de Word2Vec CBOW entraîné localement :} sur un corpus d'entraînement restreint à 245 livres, Word2Vec atteint au mieux \textbf{0,5968} en test et \textbf{0,5339} en F1-macro CV (Random Forest). La moyenne uniforme des vecteurs sur des dizaines de milliers de mots par livre dilue les indices lexicaux propres à chaque thème.
+    \item \textbf{Sensibilité des classifieurs :} les modèles linéaires (\textbf{SVM} et \textbf{Logistic Regression}) exploitent très efficacement les matrices creuses de grande dimension, alors que \textbf{Decision Tree} reste systématiquement en retrait (F1-macro entre 0,38 et 0,57) en raison du surapprentissage sur des espaces très dimensionnés.
+    \item \textbf{Passage de 2 à 8 thèmes :} sur les corpus individuels initiaux (tâche binaire sur 2 thèmes très distincts), les scores atteignaient 0,90 à 1,00. Sur le corpus harmonisé à 8 thèmes, des confusions naturelles apparaissent entre domaines sémantiquement voisins (\textit{philosophy}, \textit{history} et \textit{literary.criticism}), rendant la comparaison entre représentations beaucoup plus discriminative.
+\end{enumerate}
+
+\subsection{Application web interactive (Flask)}
+L'application web finale a été développée avec \textbf{Flask} dans \texttt{app/app.py} (accompagnée des gabarits HTML dans \texttt{app/templates/} et des ressources CSS/JS dans \texttt{app/static/}), accessible localement sur \texttt{http://127.0.0.1:5000}. Elle s'articule autour de quatre pages principales et d'une API REST JSON :
+\begin{itemize}
+    \item \textbf{Accueil (\texttt{/}) :} synthèse du corpus harmonisé (307 livres, 8 thèmes, 245 train / 62 test), statistiques détaillées par thème et graphiques interactifs.
+    \item \textbf{Consulter le corpus (\texttt{/corpus} et \texttt{/api/corpus}) :} filtrage dynamique par \textit{Thème}, \textit{Jeu (train/test)} et \textit{Étudiant collecteur}, recherche et lecture du texte arabe nettoyé formaté de droite à gauche (RTL) via \texttt{/api/book/<book\_id>}.
+    \item \textbf{Résultats (\texttt{/resultats} et \texttt{/api/results}) :} comparaison interactive des 4 représentations (Test 20\,\% et CV 5 plis) avec Chart.js, affichage des graphiques globaux et des résultats détaillés de chaque étudiant (\texttt{/resultats-img/<filename>}).
+    \item \textbf{Classifier en direct (\texttt{/classifier}, \texttt{/api/predict} et \texttt{/api/predict-all}) :} prédiction thématique en temps réel sur un texte libre ou un livre du jeu de test avec comparaison entre représentations et calcul du taux OOV.
+\end{itemize}
+
+% ============================================================
+\section{Conclusion et perspectives}
+% ============================================================
+Ce mini-projet a permis de concevoir une chaîne NLP complète, reproductible et modulaire pour la classification thématique de livres arabes issus de \texttt{safahat.org}. L'harmonisation du corpus (307 livres uniques sur 8 thèmes après suppression de 5 doublons) et l'alignement strict du protocole expérimental ont permis d'évaluer objectivement l'influence des représentations vectorielles.
+
+Nos expériences montrent que les représentations pondérées et morphologiques --- en particulier la représentation hybride \textbf{Anti-OOV} (\textit{ISRIStemmer} + \texttt{char\_wb} 3--4) combinée à un \textbf{SVM linéaire} --- surpassent nettement le comptage brut (BoW), TF-IDF et un Word2Vec entraîné localement sur un petit corpus.
+
+\paragraph{Perspectives :} L'utilisation de plongements sous-mots pré-entraînés sur de très grands corpus arabes (tels que \textit{FastText} arabe) ou de modèles de langue contextuels de type Transformer (\textit{AraBERT}) constitue une suite naturelle pour lever les ambiguïtés entre thèmes littéraires proches.
+
+% ============================================================
+\section*{Déclaration de contribution des membres du groupe}
+% ============================================================
+\addcontentsline{toc}{section}{Déclaration de contribution des membres du groupe}
+
+\begin{table}[H]
+    \centering
+    \caption{Contribution détaillée de chaque membre du groupe.}
+    \begin{tabular}{llp{7.8cm}}
+        \toprule
+        \textbf{Membre} & \textbf{Rôle} & \textbf{Contributions principales} \\
+        \midrule
+        Islam Alouane      & Étudiant 1 & Collecte automatique des thèmes \texttt{politics} et \texttt{science.fiction}, implémentation de la représentation \textbf{Bag-of-Words (BoW)}, contribution au module \texttt{common/pretraitement.py} et migration de l'application web vers \textbf{Flask} (\texttt{app/app.py}, \texttt{templates/}, \texttt{static/}). \\
+        Koudri Abderraouf  & Étudiant 2 & Collecte automatique des thèmes \texttt{social.sciences} et \texttt{plays}, implémentation de la représentation \textbf{TF-IDF} avec normalisation $L_2$ et alignement du protocole d'évaluation commun. \\
+        Boutemedjet Racem  & Étudiant 3 & Collecte automatique des thèmes \texttt{philosophy} et \texttt{history}, implémentation de la représentation \textbf{Word2Vec (CBOW)} et analyse des plongements lexicaux. \\
+        Yahia Aissani      & Étudiant 4 & Collecte automatique des thèmes \texttt{literary.criticism} et \texttt{poetry}, conception de la représentation \textbf{Anti-OOV} (\textit{ISRIStemmer} + \texttt{char\_wb}), harmonisation du corpus (suppression des doublons), évaluation unifiée des 4 méthodes, intégration des résultats dans l'application, gestion du dépôt GitHub et rédaction du rapport. \\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+% ============================================================
+% RÉFÉRENCES BIBLIOGRAPHIQUES
+% ============================================================
+\begin{thebibliography}{9}
+
+\bibitem{sabri2022}
+T. Sabri, O. El Beggar, M. Kissi,
+\textit{``Comparative study of Arabic text classification using feature vectorization methods''},
+Procedia Computer Science, vol. 198, pp. 269--275, 2022.
+
+\bibitem{hindawi}
+Fondation Hindawi,
+\textit{Bibliothèque numérique arabe Safahat},
+\url{https://www.safahat.org}.
+
+\bibitem{isri2005}
+K. Taghva, R. Elkhoury, J. Coombs,
+\textit{``Arabic stemming without a root dictionary''},
+Proceedings of the International Conference on Information Technology: Coding and Computing (ITCC), vol. 1, pp. 152--157, IEEE, 2005.
+
+\bibitem{mikolov2013}
+T. Mikolov, K. Chen, G. Corrado, J. Dean,
+\textit{``Efficient estimation of word representations in vector space''},
+ICLR Workshop, 2013.
+
+\bibitem{pedregosa2011}
+F. Pedregosa et al.,
+\textit{``Scikit-learn: Machine Learning in Python''},
+Journal of Machine Learning Research, vol. 12, pp. 2825--2830, 2011.
+
+\bibitem{nltk}
+S. Bird, E. Klein, E. Loper,
+\textit{Natural Language Processing with Python},
+O'Reilly Media, 2009 (\texttt{nltk.corpus.stopwords}, \texttt{ISRIStemmer}).
+
+\bibitem{rehurek2010}
+R. \v{R}eh\r{u}\v{r}ek, P. Sojka,
+\textit{``Software Framework for Topic Modelling with Large Corpora''},
+Proceedings of the LREC 2010 Workshop on New Challenges for NLP Frameworks, pp. 45--50, 2010 (\texttt{gensim}).
+
+\end{thebibliography}
+
+% ============================================================
+% ANNEXE : REPRODUCTIBILITÉ ET STRUCTURE DU DÉPÔT
+% ============================================================
+\appendix
+\section{Reproductibilité et organisation du dépôt GitHub}
+Le code complet du projet, le corpus et l'ensemble des résultats sont disponibles sur le dépôt privé :
+\begin{center}
+    \url{https://github.com/YahiaAiss/NLP-project}
+\end{center}
+
+\subsection{Commandes d'exécution}
+\begin{lstlisting}[language=bash]
+# 1. Installation des dependances
+pip install -r requirements.txt
+
+# 2. Harmonisation du corpus (307 livres, 8 themes, sans doublons)
+python scripts/harmoniser_corpus.py
+
+# 3. Evaluation unifiee des 4 representations et generation des figures
+python scripts/evaluer_toutes_representations.py
+
+# 4. Lancement de l'application web Flask (http://127.0.0.1:5000)
+python app/app.py
+\end{lstlisting}
+
+\subsection{Note sur les modèles sauvegardés (\texttt{.joblib})}
+Conformément aux bonnes pratiques GitHub (limite de 100\,Mo par fichier), les fichiers de modèles entraînés (\texttt{*.joblib} et \texttt{*.pkl}) sont exclus du suivi Git via \texttt{.gitignore} et peuvent être régénérés à tout moment par les scripts d'entraînement.
+
+\end{document}
