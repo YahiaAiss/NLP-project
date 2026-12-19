@@ -36,9 +36,9 @@ NLP-project/
 
 | Étudiant | Nom & Prénom | Représentation | Dossier |
 |---|---|---|---|
-| Étudiant 1 | *(À compléter)* | Bag-of-Words (BoW) | `etudiant1_bow/` |
-| Étudiant 2 | *(À compléter)* | TF-IDF | `etudiant2_tfidf/` |
-| Étudiant 3 | *(À compléter)* | Word2Vec | `etudiant3_word2vec/` |
+| Étudiant 1 | Islam Alouane | Bag-of-Words (BoW) | `etudiant1_bow/` |
+| Étudiant 2 | Koudri Abderraouf | TF-IDF | `etudiant2_tfidf/` |
+| Étudiant 3 | Boutemedjet Racem | Word2Vec | `etudiant3_word2vec/` |
 | Étudiant 4 | Yahia Aissani | Représentation anti-OOV | `etudiant4_anti_oov/` |
 
 ---
