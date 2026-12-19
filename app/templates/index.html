@@ -1,0 +1,303 @@
+{% extends "base.html" %}
+{% block title %}Accueil — Dar Al-Kotob NLP{% endblock %}
+
+{% block content %}
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-orb" aria-hidden="true"></div>
+  <div class="hero-content">
+    <span class="hero-kicker">Mini-Projet NLP · M2 HPC · USTHB</span>
+    <span class="hero-arabic-accent" dir="rtl">التصنيف الموضوعي للكتب العربية</span>
+    <h1>Classification thématique de livres arabes</h1>
+    <p>
+      Benchmark unifié de <strong>4 représentations textuelles</strong> (BoW, TF-IDF, Word2Vec CBOW et Anti-OOV)
+      évaluées sur un corpus harmonisé de <strong>{{ n_books }} livres</strong> issus de la Fondation Hindawi
+      (<em>safahat.org</em>), répartis sur <strong>{{ n_themes }} thèmes</strong> littéraires et scientifiques.
+    </p>
+    <div class="hero-actions">
+      <a href="{{ url_for('resultats_page') }}" class="btn btn-brass">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+        </svg>
+        Comparer les résultats
+      </a>
+      <a href="{{ url_for('corpus_page') }}" class="btn btn-outline-light">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        Explorer le corpus
+      </a>
+      <a href="{{ url_for('classifier_page') }}" class="btn btn-outline-light">
+        Tester le classifieur →
+      </a>
+    </div>
+  </div>
+
+  {% if best_test %}
+  <div class="hero-spotlight">
+    <div class="spotlight-label">
+      <span>Meilleur pipeline global</span>
+      <span class="badge badge-best">★ #1</span>
+    </div>
+    <div class="spotlight-title">{{ best_test.rep }} + {{ best_test.model }}</div>
+    <div class="spotlight-sub">Sur protocole unifié · 8 thèmes · random_state=42</div>
+    <div class="spotlight-metrics">
+      <div class="spotlight-stat">
+        <div class="val">{{ "%.4f"|format(best_test.f1) }}</div>
+        <div class="lbl">F1-macro (Test 20%)</div>
+      </div>
+      <div class="spotlight-stat">
+        <div class="val">{{ "%.4f"|format(best_test.acc) }}</div>
+        <div class="lbl">Accuracy (Test 20%)</div>
+      </div>
+      {% if best_cv %}
+      <div class="spotlight-stat">
+        <div class="val">{{ "%.4f"|format(best_cv.f1) }}</div>
+        <div class="lbl">F1-macro (CV 5 plis)</div>
+      </div>
+      <div class="spotlight-stat">
+        <div class="val">± {{ "%.4f"|format(best_cv.f1_std) }}</div>
+        <div class="lbl">Écart-type CV</div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</section>
+
+<!-- KPI Row -->
+<section class="kpi-grid">
+  <div class="kpi-card">
+    <div>
+      <div class="kpi-label">Livres uniques</div>
+      <div class="kpi-value">{{ n_books }}</div>
+      <div class="kpi-foot">{{ duplicates_removed }} doublons retirés</div>
+    </div>
+    <div class="kpi-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+      </svg>
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div>
+      <div class="kpi-label">Thèmes couverts</div>
+      <div class="kpi-value">{{ n_themes }}</div>
+      <div class="kpi-foot">2 thèmes par étudiant</div>
+    </div>
+    <div class="kpi-icon brass">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+      </svg>
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div>
+      <div class="kpi-label">Split stratifié</div>
+      <div class="kpi-value">{{ n_train }} / {{ n_test }}</div>
+      <div class="kpi-foot">80% train · 20% test</div>
+    </div>
+    <div class="kpi-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><line x1="6" y1="9" x2="6" y2="21"/>
+      </svg>
+    </div>
+  </div>
+  <div class="kpi-card">
+    <div>
+      <div class="kpi-label">Mots nettoyés</div>
+      <div class="kpi-value">{{ "{:,.0f}".format(total_words / 1000).replace(",", " ") }}k</div>
+      <div class="kpi-foot">Prétraitement commun</div>
+    </div>
+    <div class="kpi-icon brass">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- Chart + Best per representation -->
+<section class="grid-1-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Répartition par thème</h2>
+        <p class="card-subtitle">Jeux d'entraînement (80%) et de test (20%)</p>
+      </div>
+    </div>
+    <div class="chart-box">
+      <canvas id="splitChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Synthèse des 4 représentations</h2>
+        <p class="card-subtitle">Meilleur classifieur par méthode (corpus harmonisé)</p>
+      </div>
+      <a href="{{ url_for('resultats_page') }}" class="btn btn-secondary btn-sm">Voir tout →</a>
+    </div>
+    <div class="table-wrap">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>Représentation</th>
+            <th>Meilleur (Test)</th>
+            <th class="num">F1 Test</th>
+            <th>Meilleur (CV 5 plis)</th>
+            <th class="num">F1 CV</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for rep in rep_highlights %}
+          <tr {% if best_test and rep.name == best_test.rep %}class="is-best"{% endif %}>
+            <td>
+              <span style="display:inline-flex;align-items:center;gap:8px;font-weight:700;">
+                <span style="width:9px;height:9px;border-radius:50%;background:{{ rep.color }};"></span>
+                {{ rep.name }}
+              </span>
+            </td>
+            <td>{% if rep.best_test %}{{ rep.best_test.Modele }}{% else %}—{% endif %}</td>
+            <td class="num">
+              {% if rep.best_test %}{{ "%.4f"|format(rep.best_test.F1_macro) }}{% else %}—{% endif %}
+            </td>
+            <td>{% if rep.best_cv %}{{ rep.best_cv.Modele }}{% else %}—{% endif %}</td>
+            <td class="num">
+              {% if rep.best_cv %}{{ "%.4f"|format(rep.best_cv.F1_moy) }} <span class="text-muted">±{{ "%.2f"|format(rep.best_cv.F1_std) }}</span>{% else %}—{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- Detailed stats per theme -->
+<section class="card section-gap">
+  <div class="card-header">
+    <div>
+      <h2 class="card-title">Statistiques détaillées par thème</h2>
+      <p class="card-subtitle">Longueurs calculées sur les textes arabes après nettoyage (normalisation + suppression des mots vides)</p>
+    </div>
+    <a href="{{ url_for('corpus_page') }}" class="btn btn-secondary btn-sm">Lire les livres →</a>
+  </div>
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Thème</th>
+          <th>Intitulé arabe</th>
+          <th class="num">Livres</th>
+          <th class="num">Train / Test</th>
+          <th class="num">Mots total</th>
+          <th class="num">Moyenne</th>
+          <th class="num">Min</th>
+          <th class="num">Max</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in theme_stats %}
+        <tr class="clickable" onclick="window.location='{{ url_for('corpus_page', theme=row.id) }}'">
+          <td><span class="theme-pill {{ row.css }}"><span class="dot"></span>{{ row.label }}</span></td>
+          <td dir="rtl" style="font-family:var(--font-arabic); font-size:17px;">{{ row.ar }}</td>
+          <td class="num"><strong>{{ row.nb_livres }}</strong></td>
+          <td class="num">
+            <span class="badge badge-train">{{ row.train }}</span>
+            <span class="badge badge-test">{{ row.test }}</span>
+          </td>
+          <td class="num">{{ "{:,}".format(row.mots_total).replace(",", " ") }}</td>
+          <td class="num">{{ "{:,}".format(row.mots_moyenne).replace(",", " ") }}</td>
+          <td class="num">{{ "{:,}".format(row.mots_min).replace(",", " ") }}</td>
+          <td class="num">{{ "{:,}".format(row.mots_max).replace(",", " ") }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Team / Contributions -->
+<section class="section-gap">
+  <div class="card-header" style="margin-bottom:14px;">
+    <div>
+      <h2 class="card-title">Répartition de l'équipe</h2>
+      <p class="card-subtitle">Collecte distribuée et implémentation d'une représentation par membre</p>
+    </div>
+  </div>
+  <div class="grid-4">
+    {% for m in team %}
+    <div class="team-card" style="--card-accent: {{ m.accent }};">
+      <div class="team-num">{{ m.num }}</div>
+      <h3 class="team-name">{{ m.name }}</h3>
+      <div class="team-method">{{ m.method }}</div>
+      <p style="margin:0; font-size:13px; color:var(--ink-soft);">{{ m.desc }}</p>
+      <div class="team-themes">
+        {% for th in m.themes %}
+        {% set tmeta = theme_meta.get(th, {"label": th, "css": "theme-politics"}) %}
+        <span class="theme-pill {{ tmeta.css }}"><span class="dot"></span>{{ tmeta.label }}</span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const ctx = document.getElementById("splitChart");
+  if (!ctx || typeof Chart === "undefined") return;
+  const chartData = {{ chart_data | tojson }};
+  new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels: chartData.labels,
+      datasets: [
+        {
+          label: "Train (80%)",
+          data: chartData.train,
+          backgroundColor: "#0f4c45",
+          borderRadius: { topLeft: 0, topRight: 0, bottomLeft: 5, bottomRight: 5 },
+          borderSkipped: false,
+        },
+        {
+          label: "Test (20%)",
+          data: chartData.test,
+          backgroundColor: "#c8923f",
+          borderRadius: { topLeft: 5, topRight: 5, bottomLeft: 0, bottomRight: 0 },
+          borderSkipped: false,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: "bottom",
+          labels: { usePointStyle: true, boxWidth: 8, font: { family: "Plus Jakarta Sans", weight: "600" } },
+        },
+        tooltip: { mode: "index", intersect: false },
+      },
+      scales: {
+        x: {
+          stacked: true,
+          grid: { display: false },
+          ticks: { font: { family: "Plus Jakarta Sans", size: 11.5 }, maxRotation: 30, minRotation: 0 },
+        },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          grid: { color: "rgba(26,36,34,0.07)" },
+          ticks: { precision: 0, font: { family: "JetBrains Mono", size: 11 } },
+        },
+      },
+    },
+  });
+});
+</script>
+{% endblock %}

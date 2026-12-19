@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}Consulter le corpus — Dar Al-Kotob NLP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Bibliothèque du corpus</h1>
+    <p>Parcourez les {{ total_books }} livres arabes harmonisés, filtrez par thème, jeu ou collecteur, et lisez les textes nettoyés en mode RTL.</p>
+  </div>
+  <span class="badge badge-train" id="countBadge" style="font-size:13px; padding:7px 14px;">Chargement…</span>
+</div>
+
+<!-- Filter Bar -->
+<section class="card" style="margin-bottom:22px; padding:18px 20px;">
+  <div class="filter-bar">
+    <div class="field">
+      <label for="filterTheme">Thème</label>
+      <select class="select" id="filterTheme">
+        <option value="Tous">Tous les thèmes</option>
+        {% for th in themes %}
+        <option value="{{ th }}">{{ theme_meta.get(th, {}).get("label", th) }} ({{ th }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="filterSplit">Jeu de données</label>
+      <select class="select" id="filterSplit">
+        <option value="Tous">Tous (train &amp; test)</option>
+        <option value="train">train (80%)</option>
+        <option value="test">test (20%)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="filterCollector">Collecté par</label>
+      <select class="select" id="filterCollector">
+        <option value="Tous">Tous les étudiants</option>
+        {% for col in collectors %}
+        <option value="{{ col }}">{{ col }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="field">
+      <label for="filterSearch">Recherche (ID / thème)</label>
+      <input class="input" id="filterSearch" type="search" placeholder="Ex : 24060925, poetry…" />
+    </div>
+    <div>
+      <button class="btn btn-secondary" id="resetFilters" type="button">Réinitialiser</button>
+    </div>
+  </div>
+</section>
+
+<!-- Split Layout: Book Table + Reader -->
+<div class="corpus-layout">
+  <section class="card" style="padding:0; overflow:hidden;">
+    <div class="corpus-list-scroll">
+      <table class="data-table">
+        <thead style="position:sticky; top:0; z-index:2;">
+          <tr>
+            <th>ID</th>
+            <th>Thème</th>
+            <th>Jeu</th>
+            <th class="num">Mots</th>
+            <th>Collecteur</th>
+          </tr>
+        </thead>
+        <tbody id="booksBody">
+          <tr><td colspan="5" class="empty-state">Chargement du corpus…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card reader-card" id="readerPanel">
+    <div class="empty-state" id="readerEmpty">
+      <div class="arabic-glyph">اقرأ</div>
+      <h3 style="margin:0 0 6px; font-family:var(--font-display); color:var(--ink);">Sélectionnez un livre</h3>
+      <p style="margin:0;">Cliquez sur une ligne du tableau pour afficher son texte arabe nettoyé.</p>
+    </div>
+
+    <div id="readerContent" class="hidden">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <div>
+          <span class="text-muted" style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em;">Livre #</span>
+          <h2 id="readerId" class="card-title mono" style="display:inline-block; margin-left:4px;"></h2>
+        </div>
+        <a id="readerClassifyBtn" href="#" class="btn btn-primary btn-sm">Classifier ce livre →</a>
+      </div>
+
+      <div class="reader-meta" id="readerMeta"></div>
+
+      <div class="reader-controls">
+        <div class="range-wrap">
+          <label for="wordSlider"><strong>Extrait :</strong></label>
+          <input type="range" id="wordSlider" min="50" max="1500" step="50" value="300" />
+          <span class="mono" id="wordSliderVal">300 mots</span>
+        </div>
+        <div class="flex-gap">
+          <button class="btn btn-ghost btn-sm" id="fontDec" type="button" title="Réduire la police">A−</button>
+          <button class="btn btn-ghost btn-sm" id="fontInc" type="button" title="Agrandir la police">A+</button>
+          <button class="btn btn-secondary btn-sm" id="copyTextBtn" type="button">Copier</button>
+        </div>
+      </div>
+
+      <div class="arabic-reader" id="arabicReader" dir="rtl"></div>
+      <div class="text-muted mt-12" style="font-size:12.5px;" id="readerFooter"></div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const filterTheme = document.getElementById("filterTheme");
+  const filterSplit = document.getElementById("filterSplit");
+  const filterCollector = document.getElementById("filterCollector");
+  const filterSearch = document.getElementById("filterSearch");
+  const resetBtn = document.getElementById("resetFilters");
+  const booksBody = document.getElementById("booksBody");
+  const countBadge = document.getElementById("countBadge");
+
+  const readerEmpty = document.getElementById("readerEmpty");
+  const readerContent = document.getElementById("readerContent");
+  const readerId = document.getElementById("readerId");
+  const readerMeta = document.getElementById("readerMeta");
+  const readerFooter = document.getElementById("readerFooter");
+  const readerClassifyBtn = document.getElementById("readerClassifyBtn");
+  const arabicReader = document.getElementById("arabicReader");
+  const wordSlider = document.getElementById("wordSlider");
+  const wordSliderVal = document.getElementById("wordSliderVal");
+  const copyTextBtn = document.getElementById("copyTextBtn");
+
+  let selectedId = {{ initial_book | tojson }};
+  let currentFontSize = 20;
+  let searchTimer = null;
+
+  // Pre-fill theme filter from URL query param
+  const urlParams = new URLSearchParams(window.location.search);
+  if (urlParams.get("theme")) {
+    filterTheme.value = urlParams.get("theme");
+  }
+
+  async function loadBooks() {
+    const params = new URLSearchParams({
+      theme: filterTheme.value,
+      split: filterSplit.value,
+      collected_by: filterCollector.value,
+      q: filterSearch.value.trim(),
+    });
+    const res = await fetch(`/api/corpus?${params.toString()}`);
+    const data = await res.json();
+    countBadge.textContent = `${data.total} livre(s)`;
+
+    if (!data.books.length) {
+      booksBody.innerHTML = `<tr><td colspan="5" class="empty-state">Aucun livre ne correspond aux filtres.</td></tr>`;
+      return;
+    }
+
+    booksBody.innerHTML = data.books
+      .map((b) => `
+        <tr class="clickable ${b.id === selectedId ? "selected" : ""}" data-book-id="${escapeHtml(b.id)}">
+          <td class="mono" style="font-weight:600;">${escapeHtml(b.id)}</td>
+          <td><span class="theme-pill ${escapeHtml(b.theme_css)}"><span class="dot"></span>${escapeHtml(b.theme_label)}</span></td>
+          <td><span class="badge ${b.split === "train" ? "badge-train" : "badge-test"}">${escapeHtml(b.split)}</span></td>
+          <td class="num">${formatNumber(b.nb_mots)}</td>
+          <td class="text-soft" style="font-size:12.5px;">${escapeHtml(b.collected_by || "—")}</td>
+        </tr>
+      `)
+      .join("");
+
+    booksBody.querySelectorAll("tr[data-book-id]").forEach((tr) => {
+      tr.addEventListener("click", () => openBook(tr.dataset.bookId));
+    });
+
+    if (selectedId && data.books.some((b) => b.id === selectedId)) {
+      openBook(selectedId, false);
+    }
+  }
+
+  async function openBook(bookId, scrollTop = true) {
+    selectedId = bookId;
+    booksBody.querySelectorAll("tr[data-book-id]").forEach((tr) => {
+      tr.classList.toggle("selected", tr.dataset.bookId === bookId);
+    });
+
+    const maxWords = Number(wordSlider.value);
+    wordSliderVal.textContent = `${maxWords} mots`;
+
+    const res = await fetch(`/api/book/${encodeURIComponent(bookId)}?max_words=${maxWords}`);
+    if (!res.ok) return;
+    const b = await res.json();
+
+    readerEmpty.classList.add("hidden");
+    readerContent.classList.remove("hidden");
+    readerId.textContent = b.id;
+    readerClassifyBtn.href = `/classifier?book_id=${encodeURIComponent(b.id)}`;
+    readerMeta.innerHTML = `
+      <span class="theme-pill ${escapeHtml(b.theme_css)}"><span class="dot"></span>${escapeHtml(b.theme_label)} (${escapeHtml(b.theme_ar)})</span>
+      <span class="badge ${b.split === "train" ? "badge-train" : "badge-test"}">${escapeHtml(b.split)}</span>
+      <span class="badge badge-neutral">${formatNumber(b.nb_mots)} mots au total</span>
+      ${b.collected_by ? `<span class="badge badge-neutral">${escapeHtml(b.collected_by)}</span>` : ""}
+    `;
+    arabicReader.textContent = b.text;
+    if (scrollTop) arabicReader.scrollTop = 0;
+    readerFooter.textContent = `Affichage des ${formatNumber(b.displayed_words)} premiers mots sur ${formatNumber(b.nb_mots)} (texte nettoyé).`;
+  }
+
+  [filterTheme, filterSplit, filterCollector].forEach((el) => {
+    el.addEventListener("change", loadBooks);
+  });
+  filterSearch.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(loadBooks, 180);
+  });
+  resetBtn.addEventListener("click", () => {
+    filterTheme.value = "Tous";
+    filterSplit.value = "Tous";
+    filterCollector.value = "Tous";
+    filterSearch.value = "";
+    loadBooks();
+  });
+
+  wordSlider.addEventListener("input", () => {
+    wordSliderVal.textContent = `${wordSlider.value} mots`;
+    if (selectedId) openBook(selectedId, false);
+  });
+
+  document.getElementById("fontDec").addEventListener("click", () => {
+    currentFontSize = Math.max(15, currentFontSize - 2);
+    arabicReader.style.fontSize = `${currentFontSize}px`;
+  });
+  document.getElementById("fontInc").addEventListener("click", () => {
+    currentFontSize = Math.min(30, currentFontSize + 2);
+    arabicReader.style.fontSize = `${currentFontSize}px`;
+  });
+
+  copyTextBtn.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(arabicReader.textContent);
+      const old = copyTextBtn.textContent;
+      copyTextBtn.textContent = "Copié ✓";
+      setTimeout(() => (copyTextBtn.textContent = old), 1400);
+    } catch {
+      // Clipboard API unavailable
+    }
+  });
+
+  loadBooks();
+});
+</script>
+{% endblock %}

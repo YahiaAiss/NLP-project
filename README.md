@@ -29,7 +29,9 @@ NLP-project/
 ├── etudiant3_word2vec/                     # Étudiant 3 : Word2Vec (CBOW)
 ├── etudiant4_anti_oov/                     # Étudiant 4 : Représentation Anti-OOV (ISRI + char_wb)
 ├── app/
-│   └── app.py                              # Application web Streamlit (corpus & résultats)
+│   ├── app.py                              # Application web Flask (routes & API JSON)
+│   ├── templates/                          # Pages HTML Jinja2 (Accueil, Corpus, Résultats, Classifier)
+│   └── static/                             # CSS (thème éditorial) & JS (Chart.js, lightbox, filtres)
 └── resultats/
     ├── etudiant1_bow/                      # CSV (test & CV) + figures PNG
     ├── etudiant2_tfidf/                    # CSV (test & CV) + figures PNG
@@ -74,15 +76,19 @@ pip install -r requirements.txt
 
 ---
 
-### Lancement de l'application web
+### Lancement de l'application web (Flask)
 
 ```bash
-streamlit run app/app.py
+python app/app.py
 ```
 
-L'application permet de :
-- **Consulter les corpus collectés** (statistiques globales, filtres par thème, jeu `train`/`test`, étudiant collecteur, et lecture des textes arabes nettoyés).
-- **Visualiser les résultats** (comparaison globale entre les 4 représentations, tableaux Test et CV 5 plis, matrices de confusion et graphiques).
+Puis ouvrir [http://127.0.0.1:5000](http://127.0.0.1:5000) dans le navigateur.
+
+L'application Flask permet de :
+- **Accueil (`/`)** : vue d'ensemble du corpus harmonisé, répartition `train`/`test` interactive (Chart.js), statistiques par thème et synthèse des 4 représentations.
+- **Consulter le corpus (`/corpus`)** : filtres dynamiques (thème, jeu `train`/`test`, étudiant collecteur, recherche par ID) et lecteur arabe RTL avec réglage de la taille de police et du nombre de mots.
+- **Résultats (`/resultats`)** : comparaison interactive Test vs Validation croisée 5 plis, heatmap F1-macro avec infobulles, onglets détaillés par représentation et galerie de figures PNG agrandissables.
+- **Classifier un texte (`/classifier`)** : classification en direct sur les 8 thèmes (texte libre ou livre du jeu de test), taux OOV, scores normalisés par classe et comparaison côte à côte des 4 représentations. *(Les modèles 8 thèmes sont entraînés à la demande puis mis en cache localement dans `modeles/harmonise/`, ignoré par Git.)*
 
 ---
 

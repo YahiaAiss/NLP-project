@@ -1,0 +1,298 @@
+{% extends "base.html" %}
+{% block title %}Résultats & Comparaison — Dar Al-Kotob NLP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Résultats expérimentaux</h1>
+    <p>Comparaison rigoureuse des 4 représentations sur les 5 mêmes classifieurs (corpus harmonisé, 307 livres, 8 thèmes, <code>random_state=42</code>).</p>
+  </div>
+  <div class="segmented" role="tablist" aria-label="Type d'évaluation">
+    <button class="seg-btn active" type="button" data-mode="test">Jeu de test (20%)</button>
+    <button class="seg-btn" type="button" data-mode="cv">Validation croisée (5 plis)</button>
+  </div>
+</div>
+
+<!-- Chart + Heatmap -->
+<section class="grid-2">
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Comparaison F1-macro</h2>
+        <p class="card-subtitle" id="chartSubtitle">Score sur le jeu de test stratifié (62 livres)</p>
+      </div>
+      <span class="badge badge-best" id="bestBadge"></span>
+    </div>
+    <div class="chart-box tall">
+      <canvas id="comparisonChart"></canvas>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <div>
+        <h2 class="card-title">Heatmap F1-macro</h2>
+        <p class="card-subtitle">Survolez une cellule pour voir Accuracy, Precision &amp; Recall</p>
+      </div>
+    </div>
+    <div class="heatmap-wrap" id="heatmapContainer"></div>
+    <div class="alert alert-info mt-18 mb-0" id="heatmapInsight" style="font-size:13px;"></div>
+  </div>
+</section>
+
+<!-- Detailed Tabs by Representation -->
+<section class="card section-gap">
+  <div class="card-header" style="margin-bottom:8px;">
+    <div>
+      <h2 class="card-title">Détail par représentation</h2>
+      <p class="card-subtitle">Tableaux complets (Test &amp; CV 5 plis) et figures générées par <code>common/evaluation.py</code></p>
+    </div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    {% for rep in rep_details %}
+    <button class="tab-btn {% if loop.first %}active{% endif %}" type="button" data-tab="tab-{{ rep.slug }}">
+      <span style="display:inline-flex;align-items:center;gap:8px;">
+        <span style="width:8px;height:8px;border-radius:50%;background:{{ rep.color }};"></span>
+        {{ rep.name }}
+      </span>
+    </button>
+    {% endfor %}
+  </div>
+
+  {% for rep in rep_details %}
+  <div class="tab-panel {% if not loop.first %}hidden{% endif %}" id="tab-{{ rep.slug }}">
+    <p class="text-soft" style="margin-top:0; margin-bottom:18px;">
+      <strong>{{ rep.name }}</strong> — {{ rep.desc }}
+    </p>
+
+    <div class="grid-2">
+      <div>
+        <h3 style="font-family:var(--font-display); font-size:16px; margin:0 0 10px;">Jeu de test (20% — 62 livres)</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Classifieur</th>
+                <th class="num">Accuracy</th>
+                <th class="num">Precision</th>
+                <th class="num">Recall</th>
+                <th class="num">F1-macro</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in rep.test_rows %}
+              <tr {% if r.Modele == rep.best_test_model %}class="is-best"{% endif %}>
+                <td>
+                  {{ r.Modele }}
+                  {% if r.Modele == rep.best_test_model %}<span class="badge badge-best" style="margin-left:6px;">Top</span>{% endif %}
+                </td>
+                <td class="num">{{ "%.4f"|format(r.Accuracy) }}</td>
+                <td class="num">{{ "%.4f"|format(r.Precision_macro) }}</td>
+                <td class="num">{{ "%.4f"|format(r.Recall_macro) }}</td>
+                <td class="num"><strong>{{ "%.4f"|format(r.F1_macro) }}</strong></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div>
+        <h3 style="font-family:var(--font-display); font-size:16px; margin:0 0 10px;">Validation croisée (5 plis stratifiés)</h3>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Classifieur</th>
+                <th class="num">Accuracy (moy ± std)</th>
+                <th class="num">F1-macro (moy ± std)</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for r in rep.cv_rows %}
+              <tr {% if r.Modele == rep.best_cv_model %}class="is-best"{% endif %}>
+                <td>
+                  {{ r.Modele }}
+                  {% if r.Modele == rep.best_cv_model %}<span class="badge badge-best" style="margin-left:6px;">Top</span>{% endif %}
+                </td>
+                <td class="num">{{ "%.4f"|format(r.Accuracy_moy) }} <span class="text-muted">± {{ "%.4f"|format(r.Accuracy_std) }}</span></td>
+                <td class="num"><strong>{{ "%.4f"|format(r.F1_moy) }}</strong> <span class="text-muted">± {{ "%.4f"|format(r.F1_std) }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    {% if rep.images %}
+    <h3 style="font-family:var(--font-display); font-size:16px; margin:22px 0 12px;">Graphiques (cliquer pour agrandir)</h3>
+    <div class="gallery-grid">
+      {% for img in rep.images %}
+      <figure class="figure-card"
+              data-lightbox-src="{{ url_for('resultats_img', filename=img.path) }}"
+              data-lightbox-title="{{ rep.name }} — {{ img.title }}">
+        <img src="{{ url_for('resultats_img', filename=img.path) }}" alt="{{ rep.name }} — {{ img.title }}" loading="lazy" />
+        <figcaption>
+          <span>{{ img.title }}</span>
+          <span class="text-muted">⤢</span>
+        </figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+
+<!-- Global Matplotlib Figures -->
+{% if global_images %}
+<details class="panel section-gap" open>
+  <summary>
+    <span>Graphiques matplotlib de comparaison globale</span>
+    <span class="badge badge-neutral">{{ global_images|length }} figures</span>
+  </summary>
+  <div class="panel-body">
+    <div class="gallery-grid">
+      {% for img in global_images %}
+      <figure class="figure-card"
+              data-lightbox-src="{{ url_for('resultats_img', filename=img.path) }}"
+              data-lightbox-title="{{ img.title }}">
+        <img src="{{ url_for('resultats_img', filename=img.path) }}" alt="{{ img.title }}" loading="lazy" />
+        <figcaption>
+          <span>{{ img.title }}</span>
+          <span class="text-muted">⤢</span>
+        </figcaption>
+      </figure>
+      {% endfor %}
+    </div>
+  </div>
+</details>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const PAYLOADS = {
+    test: {{ test_payload | tojson }},
+    cv: {{ cv_payload | tojson }},
+  };
+
+  let currentMode = "test";
+  let chartInstance = null;
+
+  const subtitle = document.getElementById("chartSubtitle");
+  const bestBadge = document.getElementById("bestBadge");
+  const heatmapEl = document.getElementById("heatmapContainer");
+  const insightEl = document.getElementById("heatmapInsight");
+
+  function cellStyle(score) {
+    // Smooth warm-parchment -> emerald color ramp (0.35 .. 0.80)
+    const t = Math.max(0, Math.min(1, (score - 0.35) / 0.45));
+    const r = Math.round(244 - t * (244 - 15));
+    const g = Math.round(238 - t * (238 - 76));
+    const b = Math.round(226 - t * (226 - 69));
+    const fg = t > 0.56 ? "#ffffff" : "#1a2422";
+    return `background: rgb(${r},${g},${b}); color: ${fg};`;
+  }
+
+  function renderMode(mode) {
+    currentMode = mode;
+    const data = PAYLOADS[mode];
+    subtitle.textContent = mode === "test"
+      ? "Score F1-macro sur le jeu de test stratifié (62 livres)"
+      : "Score F1-macro moyen sur 5 plis stratifiés";
+
+    if (data.best) {
+      bestBadge.textContent = `★ ${data.best.rep} + ${data.best.model} (${data.best.f1.toFixed(4)})`;
+      const extra = mode === "cv" && data.best.f1_std !== null ? ` ± ${data.best.f1_std.toFixed(4)}` : "";
+      insightEl.innerHTML = `<strong>Meilleure combinaison (${mode === "test" ? "Test" : "CV 5 plis"}) :</strong> ${escapeHtml(data.best.rep)} avec <strong>${escapeHtml(data.best.model)}</strong> — F1-macro <strong>${data.best.f1.toFixed(4)}${extra}</strong> (Accuracy : ${data.best.acc.toFixed(4)}).`;
+    }
+
+    // Heatmap HTML
+    let html = `<table class="heatmap-table"><thead><tr><th class="row-label">Représentation</th>`;
+    data.models.forEach((m) => (html += `<th>${escapeHtml(m)}</th>`));
+    html += `</tr></thead><tbody>`;
+    data.heatmap.forEach((row) => {
+      html += `<tr><th class="row-label">${escapeHtml(row.rep)}</th>`;
+      row.cells.forEach((c) => {
+        if (!c) {
+          html += `<td class="heatmap-cell" style="background:#f3f0ea;">—</td>`;
+        } else {
+          const tip = `${c.rep} · ${c.model}\nF1-macro : ${c.f1.toFixed(4)}${c.f1_std !== null ? ` ± ${c.f1_std.toFixed(4)}` : ""}\nAccuracy : ${c.acc.toFixed(4)}\nPrecision : ${c.precision.toFixed(4)}\nRecall : ${c.recall.toFixed(4)}`;
+          html += `<td class="heatmap-cell" style="${cellStyle(c.f1)}" title="${escapeHtml(tip)}">${c.f1.toFixed(3)}${c.f1_std !== null ? `<span class="heatmap-sub">±${c.f1_std.toFixed(2)}</span>` : ""}</td>`;
+        }
+      });
+      html += `</tr>`;
+    });
+    html += `</tbody></table>`;
+    heatmapEl.innerHTML = html;
+
+    // Chart.js grouped bar chart
+    const canvas = document.getElementById("comparisonChart");
+    if (!canvas || typeof Chart === "undefined") return;
+    if (chartInstance) chartInstance.destroy();
+    chartInstance = new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels: data.models,
+        datasets: data.series.map((s) => ({
+          label: s.label,
+          data: s.data,
+          backgroundColor: s.color,
+          borderRadius: 5,
+          borderSkipped: "bottom",
+        })),
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: { usePointStyle: true, boxWidth: 8, font: { family: "Plus Jakarta Sans", weight: "600" } },
+          },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => `${ctx.dataset.label} : ${ctx.raw !== null ? Number(ctx.raw).toFixed(4) : "—"}`,
+            },
+          },
+        },
+        scales: {
+          x: { grid: { display: false }, ticks: { font: { family: "Plus Jakarta Sans", weight: "600" } } },
+          y: {
+            beginAtZero: true,
+            max: 1.0,
+            grid: { color: "rgba(26,36,34,0.07)" },
+            ticks: { font: { family: "JetBrains Mono", size: 11 } },
+          },
+        },
+      },
+    });
+  }
+
+  // Segmented toggle
+  document.querySelectorAll(".seg-btn[data-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".seg-btn[data-mode]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderMode(btn.dataset.mode);
+    });
+  });
+
+  // Tabs
+  document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll(".tab-panel").forEach((p) => p.classList.add("hidden"));
+      btn.classList.add("active");
+      document.getElementById(btn.dataset.tab).classList.remove("hidden");
+    });
+  });
+
+  renderMode("test");
+});
+</script>
+{% endblock %}

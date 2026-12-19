@@ -24,3 +24,12 @@ env/
 .DS_Store
 Thumbs.db
 *.log
+
+# Fichiers auxiliaires LaTeX
+rapport/*.aux
+rapport/*.out
+rapport/*.toc
+rapport/*.fls
+rapport/*.fdb_latexmk
+rapport/*.synctex.gz
+

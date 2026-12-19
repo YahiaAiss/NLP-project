@@ -1,0 +1,374 @@
+{% extends "base.html" %}
+{% block title %}Classifier un texte — Dar Al-Kotob NLP{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <div>
+    <h1>Classifier un texte arabe</h1>
+    <p>Testez en direct les 4 représentations entraînées sur les 8 thèmes du corpus harmonisé (245 livres de <code>train</code>). Le premier appel met en cache le modèle localement dans <code>modeles/harmonise/</code>.</p>
+  </div>
+</div>
+
+<div class="grid-1-2" style="align-items:start;">
+  <!-- Left: Input Form -->
+  <section class="card">
+    <div class="card-header" style="margin-bottom:14px;">
+      <div>
+        <h2 class="card-title">Entrée &amp; paramètres</h2>
+        <p class="card-subtitle">Choisissez un livre de test ou collez votre propre texte arabe</p>
+      </div>
+    </div>
+
+    <div class="grid-2" style="gap:12px;">
+      <div class="field">
+        <label for="repSelect">Représentation</label>
+        <select class="select" id="repSelect">
+          {% for rep in reps %}
+          <option value="{{ rep.name }}">{{ rep.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field">
+        <label for="modelSelect">Classifieur</label>
+        <select class="select" id="modelSelect">
+          {% for m in classifiers %}
+          <option value="{{ m }}" {% if m == "SVM" %}selected{% endif %}>{{ m }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+
+    <div class="field mt-12">
+      <label for="bookSelect">Charger un livre du jeu de test (optionnel)</label>
+      <select class="select" id="bookSelect">
+        <option value="">(saisie libre)</option>
+        {% for b in test_books %}
+        <option value="{{ b.id }}" {% if b.id == preselect_book %}selected{% endif %}>
+          {{ b.id }} — {{ b.label }} ({{ b.nb_mots }} mots)
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field mt-12">
+      <div class="flex-between">
+        <label for="arabicInput" style="margin:0;">Texte arabe</label>
+        <span class="text-muted mono" id="inputCount" style="font-size:12px;">0 mot</span>
+      </div>
+      <textarea class="textarea arabic-input" id="arabicInput" placeholder="اكتب أو الصق نصاً عربياً هنا للتصنيف الموضوعي…"></textarea>
+    </div>
+
+    <div id="formError" class="alert alert-err mt-12 hidden"></div>
+
+    <div class="flex-gap mt-18">
+      <button class="btn btn-primary" id="predictBtn" type="button">
+        <span id="predictBtnText">Classifier le texte</span>
+      </button>
+      <button class="btn btn-secondary" id="compareBtn" type="button">
+        <span id="compareBtnText">Comparer les 4 représentations</span>
+      </button>
+      <button class="btn btn-ghost" id="clearBtn" type="button">Effacer</button>
+    </div>
+
+    <div class="mt-18" style="border-top:1px solid var(--border); padding-top:14px;">
+      <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-muted); margin-bottom:8px;">
+        État du cache local (8 thèmes)
+      </div>
+      <div class="flex-gap" id="cacheBadges">
+        {% for name, st in model_status.items() %}
+        <span class="badge {% if st.ready %}badge-ok{% else %}badge-neutral{% endif %}" data-rep-badge="{{ name }}">
+          {{ name }} · {% if st.ready %}prêt{% else %}à entraîner{% endif %}
+        </span>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- Right: Results -->
+  <section class="card" id="resultCard">
+    <div class="empty-state" id="resultEmpty">
+      <div class="arabic-glyph">صنّف</div>
+      <h3 style="margin:0 0 6px; font-family:var(--font-display); color:var(--ink);">En attente d'un texte</h3>
+      <p style="margin:0;">Lancez une classification pour obtenir le thème prédit, le taux hors-vocabulaire (OOV) et la répartition des scores sur les 8 thèmes.</p>
+    </div>
+
+    <div id="resultLoading" class="empty-state hidden">
+      <div class="spinner dark" style="width:28px; height:28px; margin-bottom:12px;"></div>
+      <h3 style="margin:0 0 4px; font-family:var(--font-display); color:var(--ink);" id="loadingTitle">Classification en cours…</h3>
+      <p style="margin:0; font-size:13.5px;">Si c'est le premier appel pour cette représentation, le modèle s'entraîne sur les 245 livres de <code>train</code> puis est mis en cache.</p>
+    </div>
+
+    <div id="resultContent" class="hidden">
+      <div class="prediction-banner" id="predBanner">
+        <div class="label">Thème prédit</div>
+        <div class="theme-name" id="predTitle"></div>
+        <div class="meta-row" id="predMeta"></div>
+      </div>
+
+      <div class="stat-strip">
+        <div class="stat-tile">
+          <div class="k">Mots nettoyés</div>
+          <div class="v" id="statWords">—</div>
+        </div>
+        <div class="stat-tile">
+          <div class="k">Taux OOV</div>
+          <div class="v" id="statOov">—</div>
+        </div>
+        <div class="stat-tile">
+          <div class="k">Score top-1</div>
+          <div class="v" id="statConf">—</div>
+        </div>
+      </div>
+
+      <div id="oovNote" class="text-muted" style="font-size:12.5px; margin-bottom:16px;"></div>
+
+      <div class="flex-between" style="margin-bottom:10px;">
+        <h3 style="font-family:var(--font-display); font-size:17px; margin:0;">Distribution sur les 8 thèmes</h3>
+        <span class="badge badge-neutral" id="scoreKindBadge"></span>
+      </div>
+      <div id="scoresList"></div>
+
+      <details class="panel mt-18">
+        <summary style="padding:12px 16px; font-size:13.5px;">
+          <span>Aperçu du texte nettoyé (120 premiers mots)</span>
+          <span class="text-muted">▾</span>
+        </summary>
+        <div class="panel-body" style="padding:14px 16px;">
+          <div class="arabic-reader" id="cleanedPreview" dir="rtl" style="font-size:17px; max-height:180px;"></div>
+        </div>
+      </details>
+    </div>
+
+    <div id="compareSection" class="hidden mt-18" style="border-top:1px solid var(--border); padding-top:18px;">
+      <div class="flex-between">
+        <h3 style="font-family:var(--font-display); font-size:17px; margin:0;">Comparaison sur les 4 représentations</h3>
+        <span class="badge badge-neutral" id="compareModelBadge"></span>
+      </div>
+      <div class="compare-cards" id="compareCards"></div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const repSelect = document.getElementById("repSelect");
+  const modelSelect = document.getElementById("modelSelect");
+  const bookSelect = document.getElementById("bookSelect");
+  const arabicInput = document.getElementById("arabicInput");
+  const inputCount = document.getElementById("inputCount");
+  const formError = document.getElementById("formError");
+
+  const predictBtn = document.getElementById("predictBtn");
+  const compareBtn = document.getElementById("compareBtn");
+  const clearBtn = document.getElementById("clearBtn");
+
+  const resultEmpty = document.getElementById("resultEmpty");
+  const resultLoading = document.getElementById("resultLoading");
+  const resultContent = document.getElementById("resultContent");
+  const compareSection = document.getElementById("compareSection");
+
+  function updateCount() {
+    const words = arabicInput.value.trim() ? arabicInput.value.trim().split(/\s+/).length : 0;
+    inputCount.textContent = `${formatNumber(words)} mot${words > 1 ? "s" : ""}`;
+  }
+
+  function showError(msg) {
+    formError.textContent = msg;
+    formError.classList.remove("hidden");
+  }
+
+  function clearError() {
+    formError.classList.add("hidden");
+    formError.textContent = "";
+  }
+
+  async function refreshCacheBadges() {
+    try {
+      const res = await fetch("/api/models/status");
+      const status = await res.json();
+      Object.entries(status).forEach(([name, st]) => {
+        const badge = document.querySelector(`[data-rep-badge="${name}"]`);
+        if (!badge) return;
+        badge.className = `badge ${st.ready ? "badge-ok" : "badge-neutral"}`;
+        badge.textContent = `${name} · ${st.ready ? "prêt" : "à entraîner"}`;
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  async function loadSelectedBook(bookId) {
+    if (!bookId) return;
+    clearError();
+    const res = await fetch(`/api/book/${encodeURIComponent(bookId)}?max_words=2000`);
+    if (!res.ok) return;
+    const b = await res.json();
+    arabicInput.value = b.text;
+    updateCount();
+  }
+
+  bookSelect.addEventListener("change", () => loadSelectedBook(bookSelect.value));
+  arabicInput.addEventListener("input", updateCount);
+
+  if (bookSelect.value) {
+    loadSelectedBook(bookSelect.value);
+  }
+
+  clearBtn.addEventListener("click", () => {
+    bookSelect.value = "";
+    arabicInput.value = "";
+    updateCount();
+    clearError();
+    resultContent.classList.add("hidden");
+    compareSection.classList.add("hidden");
+    resultEmpty.classList.remove("hidden");
+  });
+
+  function renderSingleResult(r) {
+    resultEmpty.classList.add("hidden");
+    resultLoading.classList.add("hidden");
+    resultContent.classList.remove("hidden");
+
+    document.getElementById("predTitle").innerHTML = `${escapeHtml(r.prediction_label)} <span style="font-family:var(--font-arabic); font-weight:400; font-size:24px; opacity:0.9;">(${escapeHtml(r.prediction_ar)})</span>`;
+
+    let metaHtml = `<span>Représentation : <strong>${escapeHtml(r.representation)}</strong></span><span>·</span><span>Modèle : <strong>${escapeHtml(r.classifier)}</strong></span>`;
+    if (r.true_theme) {
+      metaHtml += `<span>·</span><span>Réel : <strong>${escapeHtml(r.true_label)}</strong></span>`;
+      metaHtml += r.is_correct
+        ? `<span class="badge badge-ok">✓ Correct</span>`
+        : `<span class="badge badge-err">✗ Erreur</span>`;
+    }
+    document.getElementById("predMeta").innerHTML = metaHtml;
+
+    document.getElementById("statWords").textContent = formatNumber(r.words_clean);
+    document.getElementById("statOov").textContent = `${r.oov_pct}%`;
+    document.getElementById("statConf").textContent = r.top_confidence !== null ? `${r.top_confidence}%` : "—";
+    document.getElementById("oovNote").textContent = `${formatNumber(r.oov_count)} terme(s) hors vocabulaire (${r.oov_note}) sur ${formatNumber(r.words_clean)} mots nettoyés · Modèle entraîné sur ${r.trained_on} livres.`;
+    document.getElementById("scoreKindBadge").textContent = r.score_kind;
+    document.getElementById("cleanedPreview").textContent = r.cleaned_preview;
+
+    const scoresList = document.getElementById("scoresList");
+    scoresList.innerHTML = r.scores
+      .map((s, idx) => `
+        <div class="score-row">
+          <div class="score-row-head">
+            <span>${escapeHtml(s.label)} <span class="text-muted" style="font-family:var(--font-arabic); font-weight:400;">${escapeHtml(s.ar)}</span></span>
+            <span class="mono">${s.score.toFixed(1)}%</span>
+          </div>
+          <div class="score-track">
+            <div class="score-fill ${idx === 0 ? "top" : ""}" style="width: ${Math.max(1, s.score)}%;"></div>
+          </div>
+        </div>
+      `)
+      .join("");
+  }
+
+  predictBtn.addEventListener("click", async () => {
+    clearError();
+    const text = arabicInput.value.trim();
+    if (!text) {
+      showError("Veuillez saisir ou charger un texte arabe.");
+      return;
+    }
+
+    predictBtn.disabled = true;
+    compareBtn.disabled = true;
+    resultEmpty.classList.add("hidden");
+    resultContent.classList.add("hidden");
+    resultLoading.classList.remove("hidden");
+    document.getElementById("loadingTitle").textContent = `Classification (${repSelect.value} + ${modelSelect.value})…`;
+
+    try {
+      const res = await fetch("/api/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text,
+          representation: repSelect.value,
+          model: modelSelect.value,
+          book_id: bookSelect.value || null,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        resultLoading.classList.add("hidden");
+        resultEmpty.classList.remove("hidden");
+        showError(data.error || "Erreur inconnue.");
+      } else {
+        renderSingleResult(data);
+        refreshCacheBadges();
+      }
+    } catch (err) {
+      resultLoading.classList.add("hidden");
+      resultEmpty.classList.remove("hidden");
+      showError("Impossible de contacter le serveur Flask.");
+    } finally {
+      predictBtn.disabled = false;
+      compareBtn.disabled = false;
+    }
+  });
+
+  compareBtn.addEventListener("click", async () => {
+    clearError();
+    const text = arabicInput.value.trim();
+    if (!text) {
+      showError("Veuillez saisir ou charger un texte arabe.");
+      return;
+    }
+
+    predictBtn.disabled = true;
+    compareBtn.disabled = true;
+    resultEmpty.classList.add("hidden");
+    resultLoading.classList.remove("hidden");
+    document.getElementById("loadingTitle").textContent = `Comparaison des 4 représentations (${modelSelect.value})…`;
+
+    try {
+      const res = await fetch("/api/predict-all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          text,
+          model: modelSelect.value,
+          book_id: bookSelect.value || null,
+        }),
+      });
+      const data = await res.json();
+      resultLoading.classList.add("hidden");
+      if (!res.ok) {
+        showError(data.error || "Erreur lors de la comparaison.");
+      } else {
+        compareSection.classList.remove("hidden");
+        document.getElementById("compareModelBadge").textContent = `Classifieur : ${data.classifier}`;
+        document.getElementById("compareCards").innerHTML = data.results
+          .map((r) => {
+            const cls = r.is_correct === true ? "match" : r.is_correct === false ? "mismatch" : "";
+            return `
+              <div class="compare-card ${cls}">
+                <div style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--ink-muted);">${escapeHtml(r.representation)}</div>
+                <div style="font-family:var(--font-display); font-size:16px; font-weight:700; margin:4px 0;">${escapeHtml(r.prediction_label)}</div>
+                <div class="mono text-soft" style="font-size:12px;">
+                  ${r.top_confidence !== null ? `Score : ${r.top_confidence}%<br>` : ""}
+                  OOV : ${r.oov_pct}%
+                </div>
+                ${r.is_correct === true ? `<span class="badge badge-ok mt-12">✓ Correct</span>` : r.is_correct === false ? `<span class="badge badge-err mt-12">✗ Réel : ${escapeHtml(r.true_label)}</span>` : ""}
+              </div>
+            `;
+          })
+          .join("");
+        const active = data.results.find((r) => r.representation === repSelect.value) || data.results[0];
+        renderSingleResult(active);
+        refreshCacheBadges();
+      }
+    } catch {
+      resultLoading.classList.add("hidden");
+      showError("Impossible de contacter le serveur Flask.");
+    } finally {
+      predictBtn.disabled = false;
+      compareBtn.disabled = false;
+    }
+  });
+});
+</script>
+{% endblock %}
